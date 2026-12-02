@@ -98,6 +98,7 @@
   .chapter-head .lv { font-size: 9.5pt; letter-spacing: 2.5px; opacity: .9; }
   .chapter-head h1 { font-size: 22pt; font-weight: 700; line-height: 1.4; margin: 2px 0 4px; }
   .chapter-head .who { font-size: 10.5pt; opacity: .95; line-height: 1.75; }
+  .chapter-head strong { color: #fff; }
   .lv1 { background: linear-gradient(120deg, #2f9e6b 0%, #46b487 100%); }
   .lv2 { background: linear-gradient(120deg, #2f7fd1 0%, #4f9ee0 100%); }
   .lv3 { background: linear-gradient(120deg, #d97f14 0%, #eda23f 100%); }
@@ -263,6 +264,7 @@
       <li><strong>第2章　班長</strong> <span class="badge b2">L2</span><span class="sub">　― 日程を決める・タスクと進捗を回す</span></li>
       <li><strong>第3章　幹部</strong> <span class="badge b3">L3</span><span class="sub">　― 名簿を整える・ログを確認する</span></li>
       <li><strong>第4章　Bot管理者</strong> <span class="badge b4">L4</span><span class="sub">　― 最初の設定・年度替わり・データ管理</span></li>
+      <li><strong>第5章　Web ダッシュボード</strong><span class="sub">　― ブラウザで表を見る・直す・CSV に出す</span></li>
       <li><strong>付録</strong><span class="sub">　― 自動で届く通知・困ったとき・全コマンド早見表</span></li>
     </ol>
   </div>
@@ -382,7 +384,7 @@
       <circle cx="34" cy="66" r="11" fill="#048a81"/>
       <text x="34" y="70" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">B</text>
       <text x="54" y="61" font-size="10.5" font-weight="700" fill="#0b4f6c">日程調整をつくりました</text>
-      <text x="54" y="79" font-size="9.5" fill="#5d7481">7/3(金) 19:00 — ✅ ❓ ❌ で答えてください</text>
+      <text x="54" y="79" font-size="9.5" fill="#5d7481">候補①〜③ — 下のボタンから答えてください</text>
       <!-- 見ている人アイコン -->
       <g>
         <circle cx="40" cy="122" r="13" fill="#cfe3d9"/><circle cx="40" cy="118" r="4.6" fill="#2f9e6b"/>
@@ -434,60 +436,78 @@
   <h2>0-3　出欠は「ボタンを押す」だけ。コマンドは要りません</h2>
   <p>
     日程調整の投票は、<strong>コマンドを打つ必要がありません。</strong>
-    投稿されたメッセージの下にある絵文字を押すだけです。候補日ごとに1つのメッセージが投稿されます。
+    候補がまとめて1つの<strong>投票ボード</strong>として投稿されるので、
+    下に並んだ<strong>候補のボタンを押す → 出てきた選択肢から答えを選ぶ</strong>、の2段階だけです。
   </p>
 
   <div class="figure">
-    <svg viewBox="0 0 700 190" xmlns="http://www.w3.org/2000/svg"
+    <svg viewBox="0 0 700 262" xmlns="http://www.w3.org/2000/svg"
          font-family="Zen Maru Gothic, sans-serif">
-      <rect x="0" y="6" width="700" height="176" rx="9" fill="#ffffff" stroke="#d5e0e5"/>
-      <!-- メッセージ -->
-      <rect x="20" y="20" width="450" height="56" rx="7" fill="#f3f8f9" stroke="#048a81"/>
-      <circle cx="42" cy="48" r="12" fill="#048a81"/>
-      <text x="42" y="52" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">B</text>
-      <text x="64" y="43" font-size="11" font-weight="700" fill="#0b4f6c">候補① 7月3日(金) 19:00</text>
-      <text x="64" y="62" font-size="9.6" fill="#5d7481">参加できるかを、下の絵文字から1つ押してください</text>
+      <defs>
+        <marker id="aVote" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto">
+          <path d="M0 0 L9 4.5 L0 9 Z" fill="#9fb0b8"/>
+        </marker>
+      </defs>
 
-      <!-- リアクションボタン -->
-      <g>
-        <rect x="20" y="88" width="66" height="30" rx="8" fill="#e8f2fb" stroke="#2f7fd1" stroke-width="1.6"/>
-        <text x="40" y="109" font-size="14" text-anchor="middle">✅</text>
-        <text x="66" y="108" font-size="11" font-weight="700" fill="#2f7fd1" text-anchor="middle">4</text>
+      <!-- 投票ボード -->
+      <text x="14" y="16" font-size="10.6" font-weight="700" fill="#5d7481">① 投票ボード（みんなに見える）</text>
+      <rect x="14" y="24" width="330" height="182" rx="8" fill="#f3f8f9" stroke="#048a81" stroke-width="1.5"/>
+      <circle cx="38" cy="48" r="12" fill="#048a81"/>
+      <text x="38" y="52" font-size="10.5" font-weight="700" fill="#fff" text-anchor="middle">B</text>
+      <text x="60" y="46" font-size="11" font-weight="700" fill="#0b4f6c">6月度 定例ミーティング</text>
+      <text x="60" y="63" font-size="9.4" fill="#5d7481">締切 7/1(水) 23:59</text>
+      <!-- 候補ごとの集計 -->
+      <text x="32" y="88"  font-size="9.6" fill="#23303a">候補① 7/3(金) 19:00　　✅4　❓1　❌2</text>
+      <text x="32" y="107" font-size="9.6" fill="#23303a">候補② 7/4(土) 19:00　　✅6　❓0　❌1</text>
+      <text x="32" y="126" font-size="9.6" fill="#23303a">候補③ 7/5(日) 13:00　　✅2　❓3　❌2</text>
+      <!-- 候補ボタン -->
+      <text x="32" y="150" font-size="9.2" fill="#9aa3ab">↓ 答えたい候補のボタンを押す</text>
+      <rect x="32" y="158" width="92" height="28" rx="6" fill="#2f7fd1"/>
+      <text x="78" y="176" font-size="9.8" font-weight="700" fill="#fff" text-anchor="middle">候補① 7/3</text>
+      <rect x="132" y="158" width="92" height="28" rx="6" fill="#4a5b66"/>
+      <text x="178" y="176" font-size="9.8" font-weight="700" fill="#fff" text-anchor="middle">候補② 7/4</text>
+      <rect x="232" y="158" width="92" height="28" rx="6" fill="#4a5b66"/>
+      <text x="278" y="176" font-size="9.8" font-weight="700" fill="#fff" text-anchor="middle">候補③ 7/5</text>
+      <text x="32" y="199" font-size="9" fill="#9aa3ab">候補が26件以上あるとボードは複数に分かれます</text>
 
-        <rect x="96" y="88" width="66" height="30" rx="8" fill="#f6f7f8" stroke="#dbdee1"/>
-        <text x="116" y="109" font-size="14" text-anchor="middle">❓</text>
-        <text x="142" y="108" font-size="11" fill="#5d7481" text-anchor="middle">1</text>
+      <line x1="348" y1="112" x2="382" y2="112" stroke="#9fb0b8" stroke-width="1.8" marker-end="url(#aVote)"/>
+      <text x="365" y="104" font-size="9" font-weight="700" fill="#5d7481" text-anchor="middle">押す</text>
 
-        <rect x="172" y="88" width="66" height="30" rx="8" fill="#f6f7f8" stroke="#dbdee1"/>
-        <text x="192" y="109" font-size="14" text-anchor="middle">❌</text>
-        <text x="218" y="108" font-size="11" fill="#5d7481" text-anchor="middle">2</text>
-      </g>
-      <text x="20" y="139" font-size="9.6" fill="#5d7481">
-        青く光っているのが<tspan font-weight="700" fill="#2f7fd1">自分が押したもの</tspan>。数字は人数です。
+      <!-- ステータス選択 -->
+      <text x="388" y="16" font-size="10.6" font-weight="700" fill="#2f7fd1">② 答えを選ぶ（自分にだけ見える）</text>
+      <rect x="388" y="24" width="298" height="182" rx="8" fill="#f4f7fb" stroke="#2f7fd1" stroke-width="1.5"/>
+      <text x="406" y="48" font-size="10.4" font-weight="700" fill="#2467ab">候補① 7/3(金) 19:00</text>
+      <text x="406" y="65" font-size="9.4" fill="#5d7481">参加できるかを選んでください</text>
+      <rect x="406" y="76" width="262" height="26" rx="6" fill="#ffffff" stroke="#2f7fd1" stroke-width="1.6"/>
+      <text x="422" y="94" font-size="12">✅</text>
+      <text x="446" y="94" font-size="10" font-weight="700" fill="#23303a">参加できる</text>
+      <rect x="406" y="108" width="262" height="26" rx="6" fill="#ffffff" stroke="#dbdee1"/>
+      <text x="422" y="126" font-size="12">❓</text>
+      <text x="446" y="126" font-size="10" fill="#23303a">まだ分からない</text>
+      <rect x="406" y="140" width="262" height="26" rx="6" fill="#ffffff" stroke="#dbdee1"/>
+      <text x="422" y="158" font-size="12">❌</text>
+      <text x="446" y="158" font-size="10" fill="#23303a">参加できない</text>
+      <rect x="406" y="172" width="262" height="26" rx="6" fill="#f6f7f8" stroke="#dbdee1"/>
+      <text x="446" y="190" font-size="10" fill="#5d7481">回答を取り消す</text>
+
+      <text x="14" y="230" font-size="9.8" fill="#5d7481">
+        1つの候補につき答えは1つだけ。<tspan font-weight="700" fill="#23303a">選び直すと前の答えは上書きされます</tspan>。
+        全部の候補に答えて構いません。
       </text>
-      <text x="20" y="160" font-size="9.6" fill="#5d7481">
-        押し直すと前のものは<tspan font-weight="700">自動で外れます</tspan>（1つの候補につき1つだけ）。
+      <text x="14" y="250" font-size="9.8" fill="#5d7481">
+        締切の1時間前になっても答えていない人には、<tspan font-weight="700" fill="#23303a">Bot から DM が届きます</tspan>。
+        早めに ❓ でもいいので押しましょう。
       </text>
-
-      <!-- 意味の凡例 -->
-      <line x1="290" y1="86" x2="290" y2="168" stroke="#e3eaed" stroke-width="1.4"/>
-      <text x="312" y="100" font-size="14">✅</text><text x="338" y="100" font-size="10.5" fill="#23303a">参加できる</text>
-      <text x="312" y="126" font-size="14">❓</text><text x="338" y="126" font-size="10.5" fill="#23303a">まだ分からない</text>
-      <text x="312" y="152" font-size="14">❌</text><text x="338" y="152" font-size="10.5" fill="#23303a">参加できない</text>
-
-      <line x1="470" y1="86" x2="470" y2="168" stroke="#e3eaed" stroke-width="1.4"/>
-      <text x="492" y="100" font-size="10.5" font-weight="700" fill="#b76c0d">答えないと…</text>
-      <text x="492" y="122" font-size="9.6" fill="#5d7481">締切の1時間前に、未回答の人へ</text>
-      <text x="492" y="140" font-size="9.6" fill="#5d7481">Bot から DM が届きます。</text>
-      <text x="492" y="160" font-size="9.6" fill="#5d7481">早めに ❓ でもいいので押しましょう。</text>
     </svg>
-    <div class="figcap">図0-4　出欠の答え方。絵文字はサークルごとに変更されている場合があります。</div>
+    <div class="figcap">図0-4　出欠の答え方。ボタンの絵文字はサークルごとに変更されている場合があります。</div>
   </div>
 
   <div class="box note">
-    <span class="t">絵文字が ✅❓❌ と違うことがあります</span>
-    管理者がサークル独自の絵文字に変えられるためです。意味の並び順は同じで、
-    左から「参加できる・分からない・できない」です。
+    <span class="t">サークルによっては、昔ながらの「リアクション方式」のことがあります</span>
+    候補日ごとに1つずつメッセージが投稿され、その下の ✅ ❓ ❌ を直接押す方式です。
+    管理者が <code>/settings_set key:SCHEDULE_UI_STYLE value:reaction</code> を設定している場合にこうなります。
+    <strong>どちらでも意味は同じ</strong>で、左から「参加できる・まだ分からない・参加できない」です。
+    絵文字自体もサークル独自のものに変更できます。
   </div>
 </div>
 
@@ -585,6 +605,73 @@
   </div>
 </div>
 
+<div class="page">
+  <h2>0-6　タスク機能だけは、外部サービス（Todoist）が必要です</h2>
+  <p>
+    この Bot の機能のうち、<strong>タスク（<code>/task</code>）だけは Todoist という外部の
+    タスク管理サービスを土台にしています。</strong>
+    タスクの本体は Bot の中ではなく Todoist 側にあり、Bot はそれを読み書きしているだけです。
+    そのため <strong>Todoist をつないでいないサークルでは、タスク機能は一切使えません。</strong>
+    他の機能は Todoist が無くてもすべて使えます。
+  </p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 296" xmlns="http://www.w3.org/2000/svg"
+         font-family="Zen Maru Gothic, sans-serif">
+      <!-- 左：Todoist なしで使える -->
+      <text x="176" y="18" font-size="10.8" font-weight="700" fill="#1e7a51" text-anchor="middle">Todoist が無くても使える</text>
+      <rect x="6" y="26" width="340" height="166" rx="10" fill="#f2faf6" stroke="#2f9e6b" stroke-width="1.6"/>
+      <g font-size="10.2" fill="#23303a">
+        <text x="30" y="54">・日程調整と出欠</text>
+        <text x="30" y="76">・桁巻きの記録（<tspan font-weight="700">/layer</tspan>）</text>
+        <text x="30" y="98">・機体の進捗・重量・節目</text>
+        <text x="30" y="120">・資材の在庫（<tspan font-weight="700">/stock</tspan>）</text>
+        <text x="30" y="142">・メンバーと班の管理</text>
+        <text x="30" y="164">・年度の切り替え、データの書き出し</text>
+      </g>
+      <text x="176" y="184" font-size="9.6" font-weight="700" fill="#1e7a51" text-anchor="middle">＝ この説明書のほとんど</text>
+
+      <!-- 右：Todoist が要る -->
+      <text x="524" y="18" font-size="10.8" font-weight="700" fill="#b76c0d" text-anchor="middle">Todoist をつないで初めて使える</text>
+      <rect x="354" y="26" width="340" height="166" rx="10" fill="#fff8ef" stroke="#e0a94e" stroke-width="1.6"/>
+      <g font-size="10.2" fill="#23303a">
+        <text x="378" y="54">・<tspan font-weight="700">/task</tspan> のすべて（追加・一覧・完了・優先度…）</text>
+        <text x="378" y="76">・<tspan font-weight="700">/today</tspan>（今日やること）</text>
+        <text x="378" y="98">・毎朝 8:30 と 21:00 のタスク通知</text>
+        <text x="378" y="120">・タスクの CSV 出力（<tspan font-weight="700">/report export-tasks</tspan>）</text>
+        <text x="378" y="142">・進捗ツリーと Todoist の紐付け</text>
+        <text x="378" y="164">　（<tspan font-weight="700">/progress setup</tspan>）</text>
+      </g>
+      <text x="524" y="184" font-size="9.6" font-weight="700" fill="#b76c0d" text-anchor="middle">＝ 未連携なら全部使えません</text>
+
+      <!-- 未設定のときの実際の返事 -->
+      <text x="6" y="216" font-size="9.6" fill="#5d7481">つないでいないサークルで <tspan font-weight="700" fill="#23303a">/task</tspan> を実行すると、こう返ってきます（故障ではありません）:</text>
+      <rect x="60" y="224" width="580" height="66" rx="8" fill="#f4f7fb" stroke="#2f7fd1" stroke-width="1.5"/>
+      <circle cx="84" cy="248" r="11" fill="#2f7fd1"/>
+      <text x="84" y="252" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">B</text>
+      <text x="104" y="244" font-size="10.6" font-weight="700" fill="#2467ab">Todoist 未設定</text>
+      <text x="104" y="262" font-size="9.6" fill="#23303a">このサーバーでは Todoist が未設定です。タスクの追加・削除・管理は</text>
+      <text x="104" y="278" font-size="9.6" fill="#23303a">Todoist で行うため、管理者が /todoist-setup で登録するまで /task は使えません。</text>
+    </svg>
+    <div class="figcap">図0-7　Todoist の有無で変わる範囲。左は Todoist と関係なく動きます。</div>
+  </div>
+
+  <div class="box tip">
+    <span class="t">自分のサークルがつないでいるかを確かめるには</span>
+    <code>/task list</code> を実行してみてください。一覧が出れば連携済みです。
+    上の「Todoist 未設定」が返ってきたら未連携なので、
+    <strong>管理者に <code>/todoist-setup</code> を依頼してください</strong>（第4章 4-3）。
+    <code>/setup-status</code> でも未完了の設定を確認できます。
+  </div>
+
+  <div class="box note">
+    <span class="t">Todoist はサークル単位で1つ登録します</span>
+    部員一人ひとりが Todoist のアカウントを作る必要はありません。
+    管理者がサークルの Todoist を1回登録すれば、部員は Discord から
+    <code>/task</code> を使うだけです。
+  </div>
+</div>
+
 <!-- ============================= 第1章 L1 ============================= -->
 <div class="page">
   <div class="chapter-head lv1">
@@ -603,7 +690,7 @@
         <circle cx="113" cy="44" r="20" fill="#2f9e6b"/>
         <text x="113" y="51" font-size="17" text-anchor="middle">✅</text>
         <text x="113" y="86" font-size="12.5" font-weight="700" fill="#1e7a51" text-anchor="middle">出欠に答える</text>
-        <text x="113" y="108" font-size="10" fill="#5d7481" text-anchor="middle">投票メッセージの絵文字を押す</text>
+        <text x="113" y="108" font-size="10" fill="#5d7481" text-anchor="middle">投票ボードのボタンを押す</text>
         <text x="113" y="132" font-size="10.5" font-weight="700" fill="#23303a" text-anchor="middle">コマンド不要</text>
       </g>
       <g>
@@ -622,12 +709,14 @@
         <circle cx="587" cy="44" r="20" fill="#2f9e6b"/>
         <text x="587" y="51" font-size="17" text-anchor="middle">📋</text>
         <text x="587" y="86" font-size="12.5" font-weight="700" fill="#1e7a51" text-anchor="middle">タスクを見る</text>
-        <text x="587" y="108" font-size="10" fill="#5d7481" text-anchor="middle">やることの一覧を確認する</text>
-        <rect x="547" y="118" width="80" height="19" rx="4" fill="#dff0e8"/>
-        <text x="587" y="132" font-size="9.6" font-weight="700" fill="#1e7a51" text-anchor="middle">/task list</text>
+        <text x="587" y="106" font-size="10" fill="#5d7481" text-anchor="middle">やることの一覧を確認する</text>
+        <rect x="549" y="109" width="76" height="18" rx="4" fill="#dff0e8"/>
+        <text x="587" y="122" font-size="9.4" font-weight="700" fill="#1e7a51" text-anchor="middle">/task list</text>
+        <rect x="511" y="130" width="152" height="15" rx="7.5" fill="#fdf0dc"/>
+        <text x="587" y="141" font-size="8.2" font-weight="700" fill="#b76c0d" text-anchor="middle">Todoist 連携が要ります</text>
       </g>
     </svg>
-    <div class="figcap">図1-1　一般メンバーが最初に覚える3つ。残りは必要になったときで構いません。</div>
+    <div class="figcap">図1-1　一般メンバーが最初に覚える3つ。3つ目は Todoist をつないでいるサークルだけです。</div>
   </div>
 
   <h2>1-2　桁巻きを記録する</h2>
@@ -807,7 +896,7 @@
     <tr><td><code>/layer status</code></td><td>いま誰が作業中かの一覧</td></tr>
     <tr><td><code>/layer stats</code></td><td>桁別・作業者別の集計（層数・時間・平均）</td></tr>
     <tr><td><code>/layer keta-list</code></td><td>登録されている桁名の一覧</td></tr>
-    <tr><td colspan="2" style="background:#eef8f3; font-weight:700; color:#1e7a51;">タスク　<span style="font-weight:400; color:#5d7481;">※ Todoist を連携しているサークルのみ</span></td></tr>
+    <tr><td colspan="2" style="background:#eef8f3; font-weight:700; color:#1e7a51;">タスク　<span style="font-weight:400; color:#b76c0d;">※ Todoist 未連携のサークルでは、この区分は丸ごと使えません（0-6）</span></td></tr>
     <tr><td><code>/task list</code></td><td>未完了タスクの一覧</td></tr>
     <tr><td><code>/task add</code></td><td>タスクを追加する</td></tr>
     <tr><td><code>/task done</code></td><td>タスクを完了にする</td></tr>
@@ -880,8 +969,8 @@
       <!-- 2 -->
       <circle cx="58" cy="92" r="10" fill="#9fb0b8"/>
       <text x="58" y="96" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">2</text>
-      <text x="84" y="88" font-size="11.5" font-weight="700" fill="#23303a">部員が絵文字で答える</text>
-      <text x="84" y="106" font-size="9.8" fill="#5d7481">✅ 参加 / ❓ 未定 / ❌ 不参加 を押すだけ。コマンドは要りません。</text>
+      <text x="84" y="88" font-size="11.5" font-weight="700" fill="#23303a">部員がボタンで答える</text>
+      <text x="84" y="106" font-size="9.8" fill="#5d7481">候補ボタン → ✅参加 / ❓未定 / ❌不参加 を選ぶだけ。コマンドは要りません。</text>
       <rect x="586" y="78" width="60" height="19" rx="9.5" fill="#9fb0b8"/>
       <text x="616" y="92" font-size="9.6" font-weight="700" fill="#fff" text-anchor="middle">部員</text>
 
@@ -1037,7 +1126,7 @@
 
   <table>
     <tr><th style="width:34%;">コマンド</th><th>何ができるか</th></tr>
-    <tr><td colspan="2" style="background:#eef4fa; font-weight:700; color:#2467ab;">タスク</td></tr>
+    <tr><td colspan="2" style="background:#eef4fa; font-weight:700; color:#2467ab;">タスク　<span style="font-weight:400; color:#b76c0d;">※ Todoist 連携が前提（0-6）</span></td></tr>
     <tr><td><code>/task delete</code></td><td>タスクを削除する</td></tr>
     <tr><td><code>/task sections</code></td><td>Todoist のセクションと班の紐付け状況を見る</td></tr>
     <tr><td><code>/task push</code></td><td>班ごとのタスクを各班チャンネルへ手動で流す</td></tr>
@@ -1054,7 +1143,7 @@
     <tr><td><code>/report weekly</code></td><td>今週のまとめ（<code>public:true</code> でチャンネルへ公開）</td></tr>
     <tr><td><code>/report attendance-rate</code></td><td>投票ごとの出欠率</td></tr>
     <tr><td><code>/report member-attendance</code></td><td>メンバー別の回答率・連続未回答数</td></tr>
-    <tr><td><code>/report export-tasks</code></td><td>タスク一覧を CSV で書き出す</td></tr>
+    <tr><td><code>/report export-tasks</code></td><td>タスク一覧を CSV で書き出す（<strong>Todoist 連携が前提</strong>）</td></tr>
   </table>
 
   <div class="box tip">
@@ -1223,6 +1312,8 @@
     コマンドを実行できるかどうかは、<strong>Discord のロール</strong>だけで決まります。
     実際に班長として操作できるようにするには、管理者に
     <code>/set_role</code>（班長ロール）へ追加してもらってください。
+    <strong>ただし Web ダッシュボード（第5章）では逆で、この班長フラグのほうが編集権限の根拠になります。</strong>
+    両方を使うサークルでは、班長には<strong>ロールとフラグの両方</strong>を付けてください。
   </div>
 
   <div class="figure">
@@ -1265,7 +1356,7 @@
     <tr><td><code>/member setup</code></td><td>主所属・副所属・班長フラグを一括で設定する</td></tr>
     <tr><td><code>/member set-leader</code></td><td>名簿の班長フラグを変える</td></tr>
     <tr><td><code>/member set-channel</code></td><td>班の通知先チャンネルを決める</td></tr>
-    <tr><td colspan="2" style="background:#fdf4e8; font-weight:700; color:#b76c0d;">Todoist セクションの紐付け</td></tr>
+    <tr><td colspan="2" style="background:#fdf4e8; font-weight:700; color:#b76c0d;">Todoist セクションの紐付け　<span style="font-weight:400;">※ Todoist 連携が前提（0-6）</span></td></tr>
     <tr><td><code>/task link-section</code></td><td>Todoist のセクションを班につなぐ</td></tr>
     <tr><td><code>/task unlink-section</code></td><td>セクションの紐付けを外す</td></tr>
     <tr><td><code>/task unlink-team-sections</code></td><td>ある班につながっているセクションをまとめて外す</td></tr>
@@ -1351,7 +1442,7 @@
         途中でやめても大丈夫です。<tspan font-weight="700" fill="#23303a">/setup-status</tspan> が、残っている項目を教えてくれます。
       </text>
     </svg>
-    <div class="figcap">図4-1　導入の5ステップ。Todoist 連携は任意なので、あとから足せます。</div>
+    <div class="figcap">図4-1　導入の5ステップ。Todoist 連携はこの後でよく、あとから足せます。</div>
   </div>
 
   <h2>4-2　<code>/setup</code> で決めること</h2>
@@ -1378,9 +1469,11 @@
 </div>
 
 <div class="page">
-  <h2>4-3　Todoist をつなぐ（任意）</h2>
+  <h2>4-3　Todoist をつなぐ（タスク機能を使うなら必須）</h2>
   <p>
-    タスク機能を使うなら、サークルの Todoist トークンを1回だけ登録します。
+    <strong>つながないという選択もできます</strong>（他の機能は Todoist が無くても全部動きます）。
+    ただし <strong>つなぐまで <code>/task</code>・<code>/today</code>・毎朝のタスク通知・タスクの CSV は
+    一切使えません</strong>（0-6）。使うなら、サークルの Todoist トークンを1回だけ登録します。
     <strong>トークンはコマンドの引数では受け取りません。</strong>
     引数に入れた値は Discord のチャンネル履歴に残ってしまうためです。
     代わりに、履歴に残らないフォーム（モーダル）で受け取ります。
@@ -1530,6 +1623,322 @@
   </div>
 </div>
 
+<!-- ============================= 第5章 Web ダッシュボード ============================= -->
+<div class="page">
+  <div class="chapter-head" style="background: linear-gradient(120deg, #0b4f6c 0%, #2f7fd1 100%);">
+    <div class="lv">CHAPTER 5 — WEB DASHBOARD</div>
+    <h1>Web ダッシュボード</h1>
+    <div class="who">
+      Discord の外から、<strong>ブラウザで表を見る・直す</strong>ための画面です。<br>
+      運営が公開している画面に、<strong>Discord のアカウントでそのままログイン</strong>できます。
+    </div>
+  </div>
+
+  <h2>5-1　これは何のためのもの？</h2>
+  <p>
+    Discord のコマンドは「1件ずつ」の操作が得意ですが、
+    <strong>一覧をまとめて眺めたり、何十件も直したり</strong>するのは苦手です。
+    ダッシュボードはそこを補う<strong>表計算ソフトのような画面</strong>です。
+    Bot とは別のプログラムですが、<strong>見ているデータは同じ</strong>なので、
+    どちらで直しても両方に反映されます。
+  </p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 126" xmlns="http://www.w3.org/2000/svg"
+         font-family="Zen Maru Gothic, sans-serif">
+      <rect x="2" y="10" width="330" height="106" rx="10" fill="#f3f8f9" stroke="#048a81" stroke-width="1.5"/>
+      <text x="167" y="34" font-size="11.5" font-weight="700" fill="#0b4f6c" text-anchor="middle">Discord のコマンド</text>
+      <text x="167" y="56" font-size="10" fill="#23303a" text-anchor="middle">1件ずつ記録する・その場で答える</text>
+      <text x="167" y="76" font-size="10" fill="#23303a" text-anchor="middle">通知を受け取る</text>
+      <text x="167" y="100" font-size="9.6" font-weight="700" fill="#1e7a51" text-anchor="middle">ふだんの作業はこちら</text>
+
+      <rect x="368" y="10" width="330" height="106" rx="10" fill="#f4f7fb" stroke="#2f7fd1" stroke-width="1.5"/>
+      <text x="533" y="34" font-size="11.5" font-weight="700" fill="#2467ab" text-anchor="middle">Web ダッシュボード</text>
+      <text x="533" y="56" font-size="10" fill="#23303a" text-anchor="middle">一覧を並べて見る・まとめて直す</text>
+      <text x="533" y="76" font-size="10" fill="#23303a" text-anchor="middle">CSV に書き出す</text>
+      <text x="533" y="100" font-size="9.6" font-weight="700" fill="#2467ab" text-anchor="middle">見直し・集計はこちら</text>
+
+      <text x="350" y="66" font-size="13" font-weight="700" fill="#9aa3ab" text-anchor="middle">＋</text>
+    </svg>
+    <div class="figcap">図5-1　役割の違い。どちらも同じデータを見ているので、使い分けるだけです。</div>
+  </div>
+
+  <h2>5-2　使いはじめる</h2>
+  <p>
+    ダッシュボードは<strong>運営が1つ公開しています。</strong>
+    サークルごとに用意する必要はありません。次のアドレスを開いてください。
+  </p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 108" xmlns="http://www.w3.org/2000/svg"
+         font-family="Zen Maru Gothic, sans-serif">
+      <rect x="2" y="8" width="696" height="92" rx="10" fill="#f4f7fb" stroke="#2f7fd1" stroke-width="1.8"/>
+      <text x="350" y="34" font-size="10.4" fill="#5d7481" text-anchor="middle">ブラウザで開くアドレス</text>
+      <rect x="120" y="44" width="460" height="34" rx="17" fill="#ffffff" stroke="#cdd8dd"/>
+      <text x="350" y="66" font-size="13.5" font-weight="700" fill="#2467ab" text-anchor="middle">https://dashboard.aircraftmakers.jp</text>
+      <text x="350" y="94" font-size="9.4" fill="#5d7481" text-anchor="middle">スマホでもパソコンでも同じアドレスです</text>
+    </svg>
+    <div class="figcap">図5-2　ダッシュボードのアドレス。ブックマークしておくと便利です。</div>
+  </div>
+
+  <p>
+    <strong>アカウントを新しく作る必要はありません。</strong>
+    <strong>「Discord でログイン」</strong>を押すだけです。
+    パスワードをダッシュボードへ入力することはありません（Discord の画面で「許可」を押すだけです）。
+  </p>
+
+  <div class="box tip">
+    <span class="t">誰でも開けますが、見えるのは自分のサーバーだけです</span>
+    アドレスは公開されていて誰でもログインできます。ただしログイン後に選べるのは、
+    <strong>自分が入っていて、なおかつ Bot も入っているサーバー</strong>だけです。
+    他のサークルのデータが見えることはありません。
+    条件に合うサーバーが1つも無い人は、ログインしても何も表示されません。
+  </div>
+
+</div>
+
+<div class="page">
+  <h2>5-3　画面の見かた</h2>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 330" xmlns="http://www.w3.org/2000/svg"
+         font-family="Zen Maru Gothic, sans-serif">
+      <rect x="4" y="8" width="692" height="314" rx="10" fill="#ffffff" stroke="#c9d5da" stroke-width="1.5"/>
+
+      <!-- ブラウザのバー -->
+      <path d="M4 18 a10 10 0 0 1 10 -10 h672 a10 10 0 0 1 10 10 v18 h-692 z" fill="#eceff1"/>
+      <circle cx="24" cy="26" r="4.5" fill="#d5dade"/>
+      <circle cx="39" cy="26" r="4.5" fill="#d5dade"/>
+      <circle cx="54" cy="26" r="4.5" fill="#d5dade"/>
+      <rect x="72" y="18" width="300" height="16" rx="8" fill="#ffffff"/>
+      <text x="84" y="30" font-size="8.4" fill="#5d7481">https://dashboard.aircraftmakers.jp</text>
+      <line x1="4" y1="36" x2="696" y2="36" stroke="#dde4e8"/>
+
+      <!-- 左サイドバー -->
+      <rect x="4" y="36" width="176" height="286" fill="#f7fafb"/>
+      <line x1="180" y1="36" x2="180" y2="322" stroke="#dde4e8"/>
+      <text x="18" y="56" font-size="9.6" font-weight="700" fill="#0b4f6c">鳥人間サークル運営 Bot</text>
+      <rect x="16" y="64" width="148" height="22" rx="11" fill="#e8f2fb" stroke="#2f7fd1"/>
+      <text x="28" y="79" font-size="9" fill="#2467ab">◈ サーバーを選ぶ ▾</text>
+      <text x="18" y="102" font-size="8.6" font-weight="700" fill="#9aa3ab">表の一覧</text>
+      <rect x="12" y="108" width="156" height="20" rx="5" fill="#2f7fd1"/>
+      <text x="24" y="122" font-size="9.2" font-weight="700" fill="#fff">桁巻き積層記録</text>
+      <text x="24" y="143" font-size="9.2" fill="#23303a">メンバー</text>
+      <text x="24" y="162" font-size="9.2" fill="#23303a">班</text>
+      <text x="24" y="181" font-size="9.2" fill="#23303a">日程調整</text>
+      <text x="24" y="200" font-size="9.2" fill="#23303a">出欠回答</text>
+      <text x="24" y="219" font-size="9.2" fill="#23303a">機体進捗</text>
+      <text x="24" y="238" font-size="9.2" fill="#23303a">在庫（品目）</text>
+      <text x="24" y="257" font-size="9.2" fill="#9aa3ab">…ほか</text>
+      <!-- サイドバー下部 -->
+      <line x1="16" y1="272" x2="164" y2="272" stroke="#e3eaed"/>
+      <rect x="16" y="280" width="66" height="18" rx="9" fill="#eef2f4"/>
+      <text x="49" y="293" font-size="8.4" fill="#5d7481" text-anchor="middle">テーマ</text>
+      <rect x="88" y="280" width="76" height="18" rx="9" fill="#eef2f4"/>
+      <text x="126" y="293" font-size="8.4" fill="#5d7481" text-anchor="middle">アカウント</text>
+      <text x="18" y="314" font-size="7.8" fill="#9aa3ab">スマホでは画面の下に並びます</text>
+
+      <!-- タイトル行（CSV はここ） -->
+      <text x="196" y="60" font-size="11.5" font-weight="700" fill="#0b4f6c">桁巻き積層記録</text>
+      <text x="196" y="76" font-size="8.4" fill="#9aa3ab">誰がいつ何層巻いたかの記録</text>
+      <rect x="566" y="48" width="116" height="22" rx="6" fill="#1e7a51"/>
+      <text x="624" y="63" font-size="8.8" font-weight="700" fill="#fff" text-anchor="middle">CSV をダウンロード</text>
+
+      <!-- シートタブ（桁ごと） -->
+      <text x="196" y="98" font-size="8.4" font-weight="700" fill="#9aa3ab">シートタブ（桁ごと）</text>
+      <rect x="196" y="104" width="86" height="20" rx="10" fill="#e8f2fb" stroke="#2f7fd1"/>
+      <text x="239" y="118" font-size="8.8" font-weight="700" fill="#2467ab" text-anchor="middle">主桁</text>
+      <rect x="288" y="104" width="86" height="20" rx="10" fill="#f1f5f7" stroke="#cdd8dd"/>
+      <text x="331" y="118" font-size="8.8" fill="#5d7481" text-anchor="middle">後縁桁</text>
+      <rect x="380" y="104" width="86" height="20" rx="10" fill="#f1f5f7" stroke="#cdd8dd"/>
+      <text x="423" y="118" font-size="8.8" fill="#5d7481" text-anchor="middle">尾翼桁</text>
+      <text x="476" y="118" font-size="8.8" fill="#9aa3ab">…</text>
+
+      <!-- ツールバー -->
+      <rect x="196" y="134" width="180" height="20" rx="5" fill="#ffffff" stroke="#cdd8dd"/>
+      <text x="206" y="148" font-size="8.4" fill="#9aa3ab">この表を検索</text>
+      <rect x="384" y="134" width="96" height="20" rx="5" fill="#f1f5f7" stroke="#cdd8dd"/>
+      <text x="393" y="148" font-size="8.4" fill="#23303a">表示件数: 50 ▾</text>
+
+      <!-- 表 -->
+      <rect x="196" y="166" width="486" height="20" fill="#0b4f6c"/>
+      <text x="206" y="180" font-size="8.4" fill="#fff">作業日</text>
+      <text x="300" y="180" font-size="8.4" fill="#fff">作業者</text>
+      <text x="396" y="180" font-size="8.4" fill="#fff">層番号</text>
+      <text x="470" y="180" font-size="8.4" fill="#fff">作業時間</text>
+      <text x="566" y="180" font-size="8.4" fill="#fff">メモ ✎</text>
+      <g font-size="8.2" fill="#23303a">
+        <rect x="196" y="186" width="486" height="19" fill="#f5f9fa"/>
+        <text x="206" y="199">2026-06-14 15:20:00</text>
+        <text x="300" y="199">たろう</text>
+        <text x="396" y="199">3</text>
+        <text x="470" y="199">1時間20分</text>
+        <rect x="196" y="205" width="486" height="19" fill="#ffffff"/>
+        <text x="206" y="218">2026-06-13 16:05:00</text>
+        <text x="300" y="218">はなこ</text>
+        <text x="396" y="218">2</text>
+        <text x="470" y="218">1時間40分</text>
+        <rect x="196" y="224" width="486" height="19" fill="#f5f9fa"/>
+        <text x="206" y="237">2026-06-11 14:00:00</text>
+        <text x="300" y="237">たろう</text>
+        <text x="396" y="237">1</text>
+        <text x="470" y="237">2時間05分</text>
+      </g>
+      <rect x="196" y="166" width="486" height="77" fill="none" stroke="#cdd8dd"/>
+
+      <text x="196" y="262" font-size="8.4" fill="#5d7481">✎ が付いた列はクリックして直せます。直した記録は必ず操作ログに残ります。</text>
+      <text x="196" y="278" font-size="8.4" fill="#5d7481">人の名前は Discord の ID ではなく、そのサーバーでの表示名で出ます。</text>
+      <text x="196" y="300" font-size="8.2" fill="#9aa3ab">※ 画面はイメージです。表の名前や並びはサークルの設定によって変わります。</text>
+      <text x="196" y="315" font-size="8.2" fill="#9aa3ab">※ 出欠回答だけは集計されたピボット表になり、検索欄は出ません。</text>
+    </svg>
+    <div class="figcap">図5-3　画面の構成。左で表を選び、上のタブで「どの桁か」を切り替えます。</div>
+  </div>
+
+  <h2>5-4　ダッシュボードの権限は「3段階」</h2>
+  <p>
+    <strong>ここが Discord とは違うので注意してください。</strong>
+    ダッシュボードは Bot のトークンを持たないため、<strong>Discord のロールを読めません</strong>。
+    そのため権限の決め方が Discord のコマンドとは異なり、3段階になります。
+  </p>
+
+  <div class="figure">
+    <svg viewBox="0 0 700 292" xmlns="http://www.w3.org/2000/svg"
+         font-family="Zen Maru Gothic, sans-serif">
+      <defs>
+        <marker id="aMap" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto">
+          <path d="M0 0 L9 4.5 L0 9 Z" fill="#9fb0b8"/>
+        </marker>
+        <marker id="aMapR" markerWidth="9" markerHeight="9" refX="8.5" refY="4.5" orient="auto">
+          <path d="M0 0 L9 4.5 L0 9 Z" fill="#c1554f"/>
+        </marker>
+      </defs>
+      <text x="144" y="20" font-size="10.6" font-weight="700" fill="#5d7481" text-anchor="middle">Discord のコマンド</text>
+      <text x="552" y="20" font-size="10.6" font-weight="700" fill="#5d7481" text-anchor="middle">Web ダッシュボード</text>
+      <rect x="20" y="32" width="248" height="40" rx="7" fill="#8250c4"/>
+      <text x="38" y="58" font-size="11" font-weight="700" fill="#fff">L4　Bot管理者</text>
+      <text x="346" y="45" font-size="9" font-weight="700" fill="#5d7481" text-anchor="middle">サーバー管理権限がある</text>
+      <line x1="274" y1="52" x2="418" y2="52" stroke="#9fb0b8" stroke-width="1.7" marker-end="url(#aMap)"/>
+      <rect x="424" y="32" width="256" height="40" rx="7" fill="#8250c4"/>
+      <text x="444" y="58" font-size="11" font-weight="700" fill="#fff">編集 ＋ サーバー設定</text>
+      <rect x="20" y="84" width="248" height="40" rx="7" fill="#e08b1e"/>
+      <text x="38" y="110" font-size="11" font-weight="700" fill="#fff">L3　幹部</text>
+      <text x="346" y="97" font-size="9" font-weight="700" fill="#a83f3a" text-anchor="middle">対応する段が無い</text>
+      <line x1="274" y1="104" x2="418" y2="104" stroke="#c1554f" stroke-width="1.7" stroke-dasharray="5 4" marker-end="url(#aMapR)"/>
+      <rect x="424" y="84" width="256" height="40" rx="7" fill="#2f9e6b"/>
+      <text x="444" y="110" font-size="11" font-weight="700" fill="#fff">閲覧のみ</text>
+      <rect x="20" y="136" width="248" height="40" rx="7" fill="#2f7fd1"/>
+      <text x="38" y="162" font-size="11" font-weight="700" fill="#fff">L2　班長</text>
+      <text x="346" y="149" font-size="9" font-weight="700" fill="#5d7481" text-anchor="middle">名簿の班長フラグがある</text>
+      <line x1="274" y1="156" x2="418" y2="156" stroke="#9fb0b8" stroke-width="1.7" marker-end="url(#aMap)"/>
+      <rect x="424" y="136" width="256" height="40" rx="7" fill="#2f7fd1"/>
+      <text x="444" y="162" font-size="11" font-weight="700" fill="#fff">編集できる</text>
+      <rect x="20" y="188" width="248" height="40" rx="7" fill="#2f9e6b"/>
+      <text x="38" y="214" font-size="11" font-weight="700" fill="#fff">L1　一般メンバー</text>
+      <text x="346" y="201" font-size="9" font-weight="700" fill="#5d7481" text-anchor="middle">サーバーに入っている</text>
+      <line x1="274" y1="208" x2="418" y2="208" stroke="#9fb0b8" stroke-width="1.7" marker-end="url(#aMap)"/>
+      <rect x="424" y="188" width="256" height="40" rx="7" fill="#2f9e6b"/>
+      <text x="444" y="214" font-size="11" font-weight="700" fill="#fff">閲覧のみ</text>
+      <rect x="20" y="240" width="660" height="44" rx="7" fill="#fdf4f4" stroke="#e0a3a3" stroke-width="1.4"/>
+      <text x="38" y="260" font-size="9.6" fill="#23303a">
+        <tspan font-weight="700" fill="#a83f3a">幹部（L3）にだけ、対応する段がありません。</tspan>
+        ダッシュボードは Discord のロールを読めないため、
+      </text>
+      <text x="38" y="276" font-size="9.6" fill="#23303a">
+        幹部ロールを持っているだけでは「閲覧のみ」です（サーバー管理権限か名簿の班長フラグがあれば別です）。
+      </text>
+    </svg>
+    <div class="figcap">図5-4　Discord とダッシュボードの権限の対応。幹部の扱いだけがずれます。</div>
+  </div>
+
+</div>
+
+<div class="page">
+  <h3>何を持っていると、どちらで何ができるか</h3>
+  <table>
+    <tr><th style="width:34%;">持っているもの</th><th>Discord のコマンド</th><th>ダッシュボード</th></tr>
+    <tr><td>Discord の班長ロール</td><td>班長として使える</td><td>閲覧のみ</td></tr>
+    <tr><td>名簿の班長フラグ</td><td>権限は増えない</td><td>編集できる</td></tr>
+    <tr><td>サーバー管理権限</td><td>Bot管理者として使える</td><td>編集 ＋ 設定変更</td></tr>
+  </table>
+
+  <div class="box warn">
+    <span class="t">「班長なのに編集できない」とき</span>
+    ダッシュボードの編集権限は<strong>名簿の班長フラグ</strong>（<code>/member set-leader</code>）で決まり、
+    Discord の班長ロールではありません。<strong>第3章の図3-3 とは逆の関係</strong>です。
+    両方を使うサークルでは、班長に<strong>ロールとフラグの両方</strong>を付けてください。
+  </div>
+
+  <h2>5-5　見られる表</h2>
+  <p>
+    次の表を見られます。<strong>タスクは出ません</strong>（正本が Todoist にあるため。0-6）。
+  </p>
+
+  <table>
+    <tr><th style="width:26%;">表</th><th>内容</th><th style="width:22%;">見られる人</th></tr>
+    <tr><td>メンバー</td><td>名簿。表示名・主所属班・副所属班・メモなど</td><td>全員</td></tr>
+    <tr><td>班</td><td>班の一覧と通知チャンネル</td><td>全員</td></tr>
+    <tr><td>日程調整</td><td>予定のタイトル・場所・締切・締切済みかどうか</td><td>全員</td></tr>
+    <tr><td>出欠回答</td><td>予定ごとのシート。候補日時 × 参加／不参加／未定／未回答</td><td>全員</td></tr>
+    <tr><td>桁巻き積層記録</td><td>桁ごとのシート。誰がいつ何層巻いたか</td><td>全員</td></tr>
+    <tr><td>桁マスタ</td><td>登録されている桁名</td><td>全員</td></tr>
+    <tr><td>機体進捗</td><td>進捗ノードの一覧（担当・状態・進捗率・重量）</td><td>全員</td></tr>
+    <tr><td>進捗の履歴</td><td>進捗率の推移の記録</td><td>全員</td></tr>
+    <tr><td>節目（マイルストーン）</td><td>ノードごとの期限</td><td>全員</td></tr>
+    <tr><td>在庫（品目）</td><td>資材の品目と残数・閾値</td><td>全員</td></tr>
+    <tr><td>在庫の増減</td><td>いつ誰が何をいくつ使ったか</td><td>全員</td></tr>
+    <tr><td>年度</td><td>年度の一覧</td><td>全員</td></tr>
+    <tr><td>操作ログ</td><td>誰がいつ何を変えたかの記録</td><td><strong>サーバー管理権限のみ</strong></td></tr>
+    <tr><td>サーバー設定</td><td><code>/setup</code> などで保存した設定値</td><td><strong>サーバー管理権限のみ</strong></td></tr>
+  </table>
+
+  <div class="box note">
+    <span class="t">人の名前は「表示名」で出ます</span>
+    Discord の内部 ID（長い数字）ではなく、<strong>そのサーバーでの表示名</strong>で表示されます。
+    班も <code>kouzou</code> のような英字キーではなく<strong>班名</strong>（例: 構造班）で出ます。
+    日時はすべて<strong>日本時間（秒まで）</strong>です。
+  </div>
+
+</div>
+
+<div class="page">
+  <h2>5-6　直す・探す・書き出す</h2>
+
+  <table>
+    <tr><th style="width:22%;">やりたいこと</th><th>操作</th></tr>
+    <tr><td><strong>直す</strong></td><td><strong>✎</strong> が付いた列のセルをクリックして書き換え、保存します。変更は<strong>必ず操作ログに残ります</strong>（Discord では <code>/report changes</code> で確認できます）</td></tr>
+    <tr><td><strong>探す</strong></td><td>検索欄に入力すると、その表の中を絞り込めます。<strong>検索は DB に入っている値に対して行われる</strong>ため、表示名では引っかからないことがあります</td></tr>
+    <tr><td><strong>並べ替える</strong></td><td>列の見出しをクリックします</td></tr>
+    <tr><td><strong>書き出す</strong></td><td>「CSV をダウンロード」。<strong>画面と同じ表示（名前・日本時間）で、表示件数に関わらず全件</strong>出ます。シートを開いているときは、そのシートの分だけです</td></tr>
+    <tr><td><strong>見やすくする</strong></td><td>テーマをライト／ダークから選べます。スマホでは表の種類が画面下に並びます</td></tr>
+  </table>
+
+  <div class="box warn">
+    <span class="t">Web から変えられない列があります</span>
+    <strong>班とロールの紐付け</strong>（3つのロール ID の列）と、
+    <strong>名簿の班長フラグ</strong>は読み取り専用です。
+    ここを書き換えられると、Bot の権限で誰にでもロールを付けられてしまうためです。
+    変更は Discord 側の <code>/team-role</code>（Bot管理者）と
+    <code>/member set-leader</code>（幹部以上）から行ってください。
+  </div>
+
+  <div class="box tip">
+    <span class="t">完全なバックアップが欲しいときは Discord から</span>
+    CSV は「画面で見たとおり」を書き出すものです。
+    <strong>移行やバックアップのために生のデータが欲しい</strong>ときは、
+    Discord で <code>/data export</code>（Bot管理者）を使ってください。
+    全テーブルを ZIP でまとめて受け取れます。
+  </div>
+
+  <h2>5-7　安全のしくみ</h2>
+  <table>
+    <tr><th style="width:32%;">気になること</th><th>どうなっているか</th></tr>
+    <tr><td>誰でも開けるのに、他のサークルのデータは見えない？</td><td><strong>見えません。</strong> ログインできても、選べるのは自分が入っているサーバーだけです。URL を書き換えても、ログイン時に確認できたサーバー以外は拒否されます</td></tr>
+    <tr><td>Bot を乗っ取られない？</td><td>ダッシュボードは <strong>Bot のトークンを持っていません</strong>。Discord へメッセージを送ることもできません</td></tr>
+    <tr><td>パスワードは渡すの？</td><td>渡しません。Discord のログイン画面で許可するだけです</td></tr>
+    <tr><td>班長を外したのに編集できる？</td><td>班長フラグの変更は<strong>すぐ反映されます</strong>。ただしサーバーからの退会と「サーバー管理権限」の付け外しは、最大24時間ほど古い状態が残ります（ログインし直せば即時です）</td></tr>
+  </table>
+</div>
+
 <!-- ============================= 付録 ============================= -->
 <div class="page">
   <div class="chapter-head basic-head">
@@ -1548,18 +1957,19 @@
     <svg viewBox="0 0 700 244" xmlns="http://www.w3.org/2000/svg"
          font-family="Zen Maru Gothic, sans-serif">
       <!-- 08:30 の吹き出し -->
-      <rect x="150" y="10" width="300" height="104" rx="9" fill="#eef8f3" stroke="#7cc4a4" stroke-width="1.5"/>
+      <rect x="150" y="10" width="300" height="118" rx="9" fill="#eef8f3" stroke="#7cc4a4" stroke-width="1.5"/>
       <text x="166" y="30" font-size="11" font-weight="700" fill="#1e7a51">毎朝 8:30 — まとめて届きます</text>
-      <text x="166" y="49" font-size="9.6" fill="#23303a">・今日〜7日以内が期限のタスク</text>
-      <text x="166" y="66" font-size="9.6" fill="#23303a">・班ごとのタスク（各班のチャンネルへ）</text>
-      <text x="166" y="83" font-size="9.6" fill="#23303a">・「今日やること」の印を付けたタスク</text>
+      <text x="166" y="49" font-size="9.6" fill="#23303a">・今日〜7日以内が期限のタスク <tspan font-weight="700" fill="#b76c0d">※</tspan></text>
+      <text x="166" y="66" font-size="9.6" fill="#23303a">・班ごとのタスク（各班のチャンネルへ）<tspan font-weight="700" fill="#b76c0d">※</tspan></text>
+      <text x="166" y="83" font-size="9.6" fill="#23303a">・「今日やること」の印を付けたタスク <tspan font-weight="700" fill="#b76c0d">※</tspan></text>
       <text x="166" y="100" font-size="9.6" fill="#23303a">・今日の確定予定 ／ 在庫が足りないもの</text>
-      <line x1="262" y1="114" x2="262" y2="128" stroke="#7cc4a4" stroke-width="1.5"/>
+      <text x="166" y="120" font-size="8.6" font-weight="700" fill="#b76c0d">※ は Todoist 連携が前提（0-6）</text>
+      <line x1="262" y1="128" x2="262" y2="132" stroke="#7cc4a4" stroke-width="1.5"/>
 
       <!-- 21:00 の吹き出し -->
       <rect x="496" y="36" width="200" height="56" rx="9" fill="#fff6ec" stroke="#f0cfa0" stroke-width="1.5"/>
       <text x="512" y="56" font-size="11" font-weight="700" fill="#b76c0d">21:00</text>
-      <text x="512" y="76" font-size="9.6" fill="#23303a">期限が過ぎたタスクの通知</text>
+      <text x="512" y="76" font-size="9.6" fill="#23303a">期限が過ぎたタスクの通知 <tspan font-weight="700" fill="#b76c0d">※</tspan></text>
       <line x1="586" y1="92" x2="586" y2="128" stroke="#f0cfa0" stroke-width="1.5"/>
 
       <!-- 軸 -->
@@ -1601,7 +2011,7 @@
       <text x="456" y="196" font-size="11" font-weight="700" fill="#2467ab">20:00</text>
       <text x="456" y="215" font-size="9.6" fill="#23303a">明日の確定予定をリマインド</text>
     </svg>
-    <div class="figcap">図A-1　1日のうちに Bot が動く時刻。予定やタスクが無い日は、何も送りません。</div>
+    <div class="figcap">図A-1　1日のうちに Bot が動く時刻。予定やタスクが無い日は、何も送りません。※ の通知は Todoist をつないでいないサークルでは出ません。</div>
   </div>
 
   <h3>そのほか、いつも動いているもの</h3>
@@ -1638,7 +2048,7 @@
     </tr>
     <tr>
       <td><strong><code>/task</code> が「管理者が登録してください」と返す</strong></td>
-      <td>そのサークルは Todoist をつないでいません。使うなら管理者が <code>/todoist-setup</code> を実行します（4-3）</td>
+      <td>故障ではありません。<strong>タスク機能は Todoist が土台</strong>で、未連携だと一切使えません（0-6）。使うなら管理者が <code>/todoist-setup</code> を実行します（4-3）</td>
     </tr>
     <tr>
       <td><strong>桁名がメニューに出てこない</strong></td>

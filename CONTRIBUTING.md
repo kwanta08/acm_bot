@@ -74,7 +74,9 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 ```
 
 - Discord Developer Portal で ON にする特権インテントは **SERVER MEMBERS のみ**。
-  `MESSAGE CONTENT` と `PRESENCE` は **OFF のまま**にしてください
+  `PRESENCE` は **OFF のまま**にしてください。`MESSAGE CONTENT` は、引き継ぎ資料の機能
+  （`HANDOVER_ENABLED`）を使う場合だけ ON にします（使わないなら OFF のまま。
+  `HANDOVER_ENABLED=true` なのに Developer Portal で OFF のままだと、Bot はログインできません）
 - 起動すると最小権限の招待URLがログに出力されます
 - `GUILD_ID` は任意です（未指定なら参加中の全サーバーで独立に動きます）
 

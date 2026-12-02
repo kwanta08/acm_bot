@@ -11,18 +11,19 @@
 
 | ドキュメント | 内容 |
 |---|---|
+| **[紹介リーフレット（PDF）](leaflet.pdf)** | 他のサークルへ Bot を紹介するための A4 両面1枚。何ができるか・導入の3ステップ・Web ダッシュボードを図でまとめています。印刷用の PDF のほか、SNS やチャットへ貼れるページごとの画像（[表面](leaflet-1.png) / [裏面](leaflet-2.png)）と [HTML 版](leaflet.html)。新歓や他大学との交流での配布向け |
 | **[取扱説明書 GUIDE.md](GUIDE.md)** | **ここから読んでください。** 導入手順・役割別の使い方・場面別の操作・困ったときの対処・年度替わりの引き継ぎ |
-| **[権限レベル別 取扱説明書（PDF）](role_manual.pdf)** | Discord をはじめて使う人向けの冊子。コマンドの打ち方から、L1一般メンバー／L2班長／L3幹部／L4Bot管理者 の権限ごとにできることまでを図で説明（[HTML 版](role_manual.html)） |
+| **[権限レベル別 取扱説明書（PDF）](role_manual.pdf)** | Discord をはじめて使う人向けの冊子。コマンドの打ち方から、L1一般メンバー／L2班長／L3幹部／L4Bot管理者 の権限ごとにできること、Web ダッシュボードの使い方までを図で説明（[HTML 版](role_manual.html)） |
 | [桁巻きガイド（PDF）](keta_maki_guide.pdf) | `/layer` の使い方だけを抜き出した一般班員向けの1枚もの。印刷や部内共有に使えます（[HTML 版](keta_maki_guide.html)） |
 | [利用規約 TERMS.md](TERMS.md) | 提供条件・禁止事項・免責 |
-| [プライバシーポリシー PRIVACY.md](PRIVACY.md) | 収集する情報・保存場所・保存期間・削除の方法 |
+| [プライバシーポリシー PRIVACY.md](PRIVACY.md) | 収集する情報・保存場所・保存期間・削除の方法（引き継ぎ資料の機能を有効にしたサーバーで保存する情報を含む） |
 
 ## 2. Bot をホストして他のサークルへ提供したい（運営者）
 
 | ドキュメント | 内容 |
 |---|---|
-| [セットアップ手順書 SETUP.md](SETUP.md) | VPS を借りるところから 24 時間常駐させるまで。用語の説明つき |
-| [運用マニュアル OPERATION.md](OPERATION.md) | 全コマンド一覧・権限レベル・自動ジョブ・暗号鍵の管理・障害対応 |
+| [セットアップ手順書 SETUP.md](SETUP.md) | VPS を借りるところから 24 時間常駐させるまで。用語の説明つき。任意の機能（Web ダッシュボード、引き継ぎ資料）の有効化の手順を含む |
+| [運用マニュアル OPERATION.md](OPERATION.md) | 全コマンド一覧（引き継ぎ資料の `/handover` を含む）・権限レベル・自動ジョブ・暗号鍵の管理・障害対応 |
 | [ダッシュボード セットアップ DASHBOARD_SETUP.md](DASHBOARD_SETUP.md) | Web UI の OAuth2 設定・HTTPS 公開・systemd 常駐・公開前チェックリスト |
 | [ダッシュボード構成 ../dashboard/README.md](../dashboard/README.md) | 画面仕様・環境変数・設計上の約束 |
 
@@ -39,6 +40,7 @@
 | [技術メモ ../README.md](../README.md) | 構成・アーキテクチャ・マルチテナントの実装方針 |
 | [設計方針 DESIGN_PUBLIC_DISTRIBUTION.md](DESIGN_PUBLIC_DISTRIBUTION.md) | 「他大学の鳥人間サークルへ公開配布する」という方針とその根拠 |
 | [設計判断の記録 adr/](adr/) | 一度決めた設計判断とその理由（Architecture Decision Record） |
+| [引き継ぎ資料の仕様 handover-spec.md](handover-spec.md) | フォーラムの投稿から班ごとの .docx を作る機能の仕様。冒頭の「実装メモ」に、仕様と実装が違う点の案内があります |
 
 ---
 

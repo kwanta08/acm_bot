@@ -214,8 +214,19 @@ INTERNAL_KEYS: frozenset[str] = frozenset(
     }
 )
 
-#: 専用コマンドで設定する旧運用のキー → そのコマンド。
-COMMAND_ONLY_KEYS: dict[str, str] = {"TZ": "/set_common", "DB_PATH": "/set_common"}
+#: 専用コマンドで設定するキー → そのコマンド。`/settings_set` では受け付けない
+#: （専用コマンドが入力を検証して保存するため）。
+#: 引き継ぎ資料のキーは cogs/handover/settings.py の KEY_* と同じ文字列
+#: （utils から cogs を import しないので直書き。一致はテストで固定する）
+COMMAND_ONLY_KEYS: dict[str, str] = {
+    "TZ": "/set_common",
+    "DB_PATH": "/set_common",
+    "HANDOVER_DRIVE_ID": "/handover setup",
+    "HANDOVER_DRIVE_PARENT_FOLDER_ID": "/handover setup",
+    "HANDOVER_CHATTER_MAX_LEN": "/handover terms",
+}
+#: 旧運用（`GUILD_ID` を指定したサーバー）でだけ効く専用コマンドのキー
+_LEGACY_COMMAND_KEYS = frozenset({"TZ", "DB_PATH"})
 
 #: 廃止されたキー（接頭辞も含む）。読まれないので保存させない。
 DEPRECATED_KEYS: frozenset[str] = frozenset(
@@ -272,10 +283,12 @@ def key_error_message(raw_key: str) -> str:
     if key in INTERNAL_KEYS:
         return f"`{key}` は Bot が内部で使うキーなので、コマンドからは変更できません。"
     if key in COMMAND_ONLY_KEYS:
-        return (
-            f"`{key}` は `{COMMAND_ONLY_KEYS[key]}` で設定します"
-            "（`GUILD_ID` を指定した旧運用のサーバーでだけ効きます）。"
-        )
+        if key in _LEGACY_COMMAND_KEYS:
+            return (
+                f"`{key}` は `{COMMAND_ONLY_KEYS[key]}` で設定します"
+                "（`GUILD_ID` を指定した旧運用のサーバーでだけ効きます）。"
+            )
+        return f"`{key}` は `{COMMAND_ONLY_KEYS[key]}` で設定します。"
     if is_deprecated_key(key):
         hint = "`/todoist-setup` を使ってください。" if key.startswith("TODOIST_") else ""
         return f"`{key}` は廃止されたキーです。{hint}"

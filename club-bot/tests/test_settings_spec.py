@@ -270,6 +270,9 @@ def test_unknown_key_suggests_close_spelling():
         ("GUILD_COMMANDS_CLEARED_AT", "内部"),
         ("TZ", "/set_common"),
         ("DB_PATH", "/set_common"),
+        ("HANDOVER_DRIVE_ID", "/handover setup"),
+        ("HANDOVER_DRIVE_PARENT_FOLDER_ID", "/handover setup"),
+        ("HANDOVER_CHATTER_MAX_LEN", "/handover terms"),
         ("TODOIST_API_TOKEN", "廃止"),
         ("SHEET_CREDENTIALS", "廃止"),
         ("SPREADSHEET_ID", "廃止"),
@@ -279,6 +282,20 @@ def test_internal_and_legacy_keys_are_refused_with_reason(key, words):
     with pytest.raises(SettingKeyError) as e:
         normalize_setting(key, "1")
     assert words in str(e.value)
+
+
+def test_handover_keys_are_command_only_and_not_called_legacy():
+    """引き継ぎ資料のギルド別キーは `/handover` が検証して保存する。
+
+    文字列は cogs/handover/settings.py の KEY_* と一致させ、旧運用の注記は付けない。
+    """
+    from cogs.handover.settings import KEY_CHATTER_MAX_LEN, KEY_DRIVE_ID, KEY_DRIVE_PARENT
+
+    for key in (KEY_DRIVE_ID, KEY_DRIVE_PARENT, KEY_CHATTER_MAX_LEN):
+        assert COMMAND_ONLY_KEYS[key].startswith("/handover ")
+        with pytest.raises(SettingKeyError) as e:
+            normalize_setting(key, "1")
+        assert "旧運用" not in str(e.value)
 
 
 def test_lowercase_key_resolves_to_the_spec_key():
@@ -462,7 +479,27 @@ _KEY_SHAPE = re.compile(r"^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$")
 #: 環境変数名を受け取る関数（引数はキーではなく環境変数名）
 _ENV_FUNCS = {"getenv", "_get_str", "_get_int", "_get_int_list", "_get_team_role_map"}
 #: 設定キーではない、キー形の文字列定数（環境変数名を別の形で読んでいるもの）。件数も固定する。
-NON_SETTING_CONSTANTS = {"DISCORD_TOKEN", "DB_POOL_MIN_SIZE", "DB_POOL_MAX_SIZE"}
+NON_SETTING_CONSTANTS = {
+    "DISCORD_TOKEN",
+    "DB_POOL_MIN_SIZE",
+    "DB_POOL_MAX_SIZE",
+    # 引き継ぎ資料のホスト設定（環境変数。cogs/handover/settings.py が env の写像から読む）
+    "HANDOVER_ENABLED",
+    "HANDOVER_STORAGE_DIR",
+    "HANDOVER_LLM_MODEL",
+    "HANDOVER_LLM_EFFORT",
+    "HANDOVER_LLM_TIMEOUT_SECONDS",
+    "HANDOVER_LLM_FALLBACKS",
+    "HANDOVER_PRICE_INPUT_PER_MTOK",
+    "HANDOVER_PRICE_OUTPUT_PER_MTOK",
+    "HANDOVER_MONTHLY_BUDGET_USD",
+    "HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE",
+    "HANDOVER_TEMPLATE_PATH",
+    "HANDOVER_MAX_ASSET_BYTES",
+    # 引き継ぎ資料の LLM 出力のスキーマ名（cogs/handover/summarizer.py の __all__）
+    "TEAM_SCHEMA",
+    "THREAD_SCHEMA",
+}
 _SCAN_PREFIXES = ("cogs/", "services/", "utils/", "repositories/", "bot.py", "config.py")
 
 

@@ -289,6 +289,7 @@ def test_only_migration_scripts_touch_gspread():
         "scripts/migrate_sheets_to_db.py",
         "scripts/migrate_progress_sheet_to_db.py",
         "services/progress_sheet_service.py",
+        "cogs/handover/drive.py",  # Drive 保存（google.oauth2 を遅延 import。P19）
     }
     offenders: list[str] = []
     for dirpath, dirnames, filenames in os.walk(BOT_ROOT):
