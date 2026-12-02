@@ -46,6 +46,7 @@ from services.milestone_service import (
     sparkline,
 )
 from utils.db import SCHEMA_VERSION, TABLE_DDL, TABLE_DDL_PG, Database
+from utils.parser import now
 from utils.permissions import Level, command_required_level
 
 G1 = 100000000000000001
@@ -72,6 +73,11 @@ async def _make_db() -> Database:
 
 def _day(offset: int) -> str:
     return (TODAY + timedelta(days=offset)).isoformat()
+
+
+def _recorded_day(offset: int) -> str:
+    """コマンド経由のテストの記録日（コマンドは実際の時計で期間を切る）。"""
+    return (now().date() + timedelta(days=offset)).isoformat()
 
 
 def _snap(offset: int, value: float | None) -> dict:
@@ -595,7 +601,7 @@ def test_history_shows_a_sparkline_and_the_recent_gain():
             repo = ProgressRepository(db)
             for offset, value in ((-20, 0.1), (-10, 0.3), (-3, 0.5), (0, 0.6)):
                 await repo.save_snapshots(
-                    G1, _day(offset), [{"node_id": "n1", "aggregated": value}]
+                    G1, _recorded_day(offset), [{"node_id": "n1", "aggregated": value}]
                 )
             interaction = _Interaction()
             await Progress.progress_history.callback(_cog(db), interaction, node="n1", days=60)
@@ -618,7 +624,7 @@ def test_history_does_not_claim_a_zero_gain_without_history():
         try:
             await _seed_tree(db)
             await ProgressRepository(db).save_snapshots(
-                G1, _day(0), [{"node_id": "n1", "aggregated": 0.4}]
+                G1, _recorded_day(0), [{"node_id": "n1", "aggregated": 0.4}]
             )
             interaction = _Interaction()
             await Progress.progress_history.callback(_cog(db), interaction, node="n1", days=60)
@@ -670,7 +676,7 @@ def test_history_does_not_leak_another_guilds_snapshots():
             repo = ProgressRepository(db)
             for offset, value in ((-10, 0.1), (-5, 0.5), (0, 0.9)):
                 await repo.save_snapshots(
-                    G2, _day(offset), [{"node_id": "n1", "aggregated": value}]
+                    G2, _recorded_day(offset), [{"node_id": "n1", "aggregated": value}]
                 )
             interaction = _Interaction(guild_id=G1)
             await Progress.progress_history.callback(_cog(db), interaction, node="n1", days=60)

@@ -38,7 +38,7 @@ from services.attendance_service import (
     format_rate,
 )
 from utils.db import Database
-from utils.parser import TZ, to_iso
+from utils.parser import TZ, now, to_iso
 from utils.permissions import Level, command_required_level
 
 G1 = 100000000000000001
@@ -190,11 +190,13 @@ async def _closed_schedule(
     *,
     guild_id: int = G1,
     days_ago: int = 7,
+    base: datetime | None = None,
     target_role_id: str | None = None,
     votes: dict[str, str] | None = None,
 ) -> None:
     repo = ScheduleRepository(db)
-    deadline = NOW - timedelta(days=days_ago)
+    # コマンドは実際の時計で期間を切るので、コマンド経由のテストは base=now() を渡す
+    deadline = (base or NOW) - timedelta(days=days_ago)
     await repo.create_schedule(
         guild_id,
         schedule_id,
@@ -411,7 +413,7 @@ def test_member_attendance_is_always_ephemeral():
         db = await _make_db()
         try:
             await _roster(db)
-            await _closed_schedule(db, "s1", votes={"1": "ok"})
+            await _closed_schedule(db, "s1", base=now(), votes={"1": "ok"})
             interaction = _Interaction()
             await Reports.member_attendance.callback(_cog(db), interaction, months=3)
             assert interaction.deferred[-1]["ephemeral"] is True
@@ -427,8 +429,11 @@ def test_member_attendance_shows_rates_and_the_streak():
         db = await _make_db()
         try:
             await _roster(db)
-            await _closed_schedule(db, "old", days_ago=30, votes={"1": "ok", "2": "ok"})
-            await _closed_schedule(db, "new", days_ago=10, votes={"1": "ng"})
+            current = now()
+            await _closed_schedule(
+                db, "old", base=current, days_ago=30, votes={"1": "ok", "2": "ok"}
+            )
+            await _closed_schedule(db, "new", base=current, days_ago=10, votes={"1": "ng"})
             interaction = _Interaction()
             await Reports.member_attendance.callback(_cog(db), interaction, months=3)
             text = interaction.text
