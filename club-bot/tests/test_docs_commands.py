@@ -55,6 +55,25 @@ async def _command_names() -> list[str]:
             await bot.unload_extension(name)
 
 
+async def _command_names_with_handover(tmp_path: Path) -> list[str]:
+    """`COGS` に加えて、引き継ぎ資料の Cog（`HANDOVER_ENABLED` が有効のときだけ読み込む）も載せた一覧。
+
+    handover は `COGS` に入っていない（`bot.py`）ので、`_command_names()` には出てこない。
+    ドキュメントの `/handover ...` を検査するときは、こちらを使う。
+    """
+    from test_handover_commands import _load_with_handover, _unload
+
+    bot = await _load_with_handover(tmp_path)
+    try:
+        return sorted(
+            c.qualified_name
+            for c in bot.tree.walk_commands()
+            if isinstance(c, app_commands.Command)
+        )
+    finally:
+        await _unload(bot)
+
+
 def _is_documented(doc: str, name: str) -> bool:
     """`/name` または `/name <引数>` の形で載っているか。
 
@@ -120,10 +139,14 @@ def _match_command(body: str, names: set[str]) -> str | None:
     return max(hits, key=len) if hits else None
 
 
-def test_documented_commands_still_exist():
-    """ドキュメントにあるのに実装から消えたコマンドを検出する。"""
+def test_documented_commands_still_exist(tmp_path):
+    """ドキュメントにあるのに実装から消えたコマンドを検出する。
+
+    実装側の名前は handover を読み込んだ状態のもの（`COGS` のコマンドの検査は弱めない。
+    足したのは `handover ...` だけ）。実装に無い `/handover xxx` を書くと落ちる。
+    """
     doc = OPERATION_MD.read_text(encoding="utf-8")
-    names = set(run(_command_names()))
+    names = set(run(_command_names_with_handover(tmp_path)))
 
     stale: list[str] = []
     for line in doc.splitlines():
@@ -174,9 +197,9 @@ def test_every_command_is_in_the_guide_appendix():
     )
 
 
-def test_the_guide_appendix_has_no_stale_commands():
-    """早見表にあるのに実装から消えたコマンドを検出する。"""
-    names = set(run(_command_names()))
+def test_the_guide_appendix_has_no_stale_commands(tmp_path):
+    """早見表にあるのに実装から消えたコマンドを検出する（handover を読み込んだ状態で）。"""
+    names = set(run(_command_names_with_handover(tmp_path)))
     stale = sorted(
         body for body in _commands_in(_guide_appendix()) if _match_command(body, names) is None
     )
@@ -184,6 +207,81 @@ def test_the_guide_appendix_has_no_stale_commands():
         "docs/GUIDE.md の「付録: コマンド早見表」に、実装に存在しないコマンドが載っています:\n"
         + "\n".join(f"  /{name}" for name in stale)
     )
+
+
+# ---------------------------------------------------------------------
+# 引き継ぎ資料（handover）のコマンド
+#
+# handover は `COGS` に入っていない（`HANDOVER_ENABLED` が有効のときだけ読み込む）ので、
+# 上の `_command_names()` を使う検査には現れない。ここで、handover を読み込んだ状態の
+# 実装と、OPERATION.md・GUIDE.md の付録を突き合わせる。
+# ---------------------------------------------------------------------
+def _handover_names(tmp_path: Path) -> list[str]:
+    from test_handover_commands import HANDOVER_COMMANDS
+
+    names = run(_command_names_with_handover(tmp_path))
+    found = [n for n in names if n.startswith("handover ")]
+    # 空振り防止：7 コマンドが実際に載っていること
+    assert set(found) == HANDOVER_COMMANDS, found
+    return names
+
+
+def _operation_handover_rows(doc: str) -> str:
+    """OPERATION.md の handover の表の行（`| `/handover ...` で始まる行）だけ。
+
+    ファイル全体を対象にすると、本文の「`/handover setup` で登録して…」のような言及が
+    拾われて、表の行を消しても緑のままになる。
+    """
+    return "\n".join(
+        line for line in doc.splitlines() if line.strip().startswith("| `/handover ")
+    )
+
+
+def test_every_handover_command_is_documented_in_operation_md(tmp_path):
+    from test_handover_commands import undocumented_handover_commands
+
+    doc = OPERATION_MD.read_text(encoding="utf-8")
+    missing = undocumented_handover_commands(
+        _operation_handover_rows(doc), _handover_names(tmp_path)
+    )
+    assert not missing, (
+        "docs/OPERATION.md の handover の表に載っていないコマンドがあります:\n"
+        + "\n".join(f"  /{name}" for name in missing)
+    )
+
+
+def test_every_handover_command_is_in_the_guide_appendix(tmp_path):
+    from test_handover_commands import undocumented_handover_commands
+
+    missing = undocumented_handover_commands(_guide_appendix(), _handover_names(tmp_path))
+    assert not missing, (
+        "docs/GUIDE.md の「付録: コマンド早見表」に載っていない handover のコマンドがあります:\n"
+        + "\n".join(f"  /{name}" for name in missing)
+    )
+
+
+def test_the_handover_check_catches_a_missing_or_unknown_command(tmp_path):
+    """検査そのものの確認：7 コマンドのどの表の行を消しても、上の検査が落ちる形になっている。"""
+    from test_handover_commands import HANDOVER_COMMANDS, undocumented_handover_commands
+
+    names = _handover_names(tmp_path)
+    doc = OPERATION_MD.read_text(encoding="utf-8")
+    appendix = _guide_appendix()
+    for name in sorted(HANDOVER_COMMANDS):
+        marker = f"| `/{name}"
+        lines = doc.splitlines()
+        kept = [
+            ln for ln in lines
+            if not (ln.strip().startswith(marker) and ln.strip()[len(marker)] in " `")
+        ]
+        assert len(kept) == len(lines) - 1, f"OPERATION.md に {name} の表の行が 1 つではない"
+        rows = _operation_handover_rows("\n".join(kept))
+        assert undocumented_handover_commands(rows, names) == [name]
+        # GUIDE の付録：そのコマンド名を消すと落ちる
+        assert undocumented_handover_commands(appendix.replace(f"`/{name}`", "`/x`"), names) == [name]
+    known = set(names)
+    assert _match_command("handover build team:設計", known) == "handover build"
+    assert _match_command("handover xxx", known) is None
 
 
 def test_the_export_table_count_matches_the_whitelist():

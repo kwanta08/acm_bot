@@ -512,7 +512,174 @@ CREATE TABLE IF NOT EXISTS discord_name_cache (
     PRIMARY KEY (guild_id, entity_type, entity_id)
 );
 """,
+    # ------------------------------------------------------------------
+    # 引き継ぎ資料（handover。v25。docs/handover-spec.md 8 章）
+    #
+    # - 9 テーブルすべてに guild_id を持たせ、キーは guild_id 先頭
+    #   （仕様の表で guild_id が無い revisions / doc_sources にも足す。ADR 0010）
+    # - guild_id 以外の Discord の ID（channel / thread / message / tag / user /
+    #   attachment）は TEXT。PostgreSQL の INTEGER は int4 のままなので 64bit の
+    #   Snowflake が入らない
+    # - 日時は ISO 8601 の TEXT（collector が UTC で書く）
+    # - 自動採番の主キーは持たない（どれも自然キー）。_PK_COLUMNS への登録は不要
+    # - 列の値（excluded_reason / llm_class / status など）は CHECK で縛らず
+    #   repo（cogs/handover/repo.py）が検証する。値を足すときにテーブルの
+    #   作り直しを要らなくするため
+    # ------------------------------------------------------------------
+    # 収集対象のフォーラム。intent_suspect は直近の同期で Message Content Intent が
+    # 無効と疑われたか（P18）、last_synced_at は直近の同期が終わった日時
+    "handover_forums": f"""
+CREATE TABLE IF NOT EXISTS handover_forums (
+    {_GUILD_COL},
+    channel_id     TEXT NOT NULL,
+    enabled        INTEGER NOT NULL DEFAULT 1,
+    intent_suspect INTEGER NOT NULL DEFAULT 0,
+    last_synced_at TEXT,
+    created_at     TEXT NOT NULL,
+    updated_at     TEXT NOT NULL,
+    PRIMARY KEY (guild_id, channel_id)
+);
+""",
+    # フォーラムタグ → 班。班名はサークルごとに違うのでコードに持たない（P8）
+    "handover_tag_map": f"""
+CREATE TABLE IF NOT EXISTS handover_tag_map (
+    {_GUILD_COL},
+    channel_id TEXT NOT NULL,
+    tag_id     TEXT NOT NULL,
+    team_name  TEXT NOT NULL,
+    PRIMARY KEY (guild_id, channel_id, tag_id)
+);
+""",
+    # 投稿（フォーラムのスレッド）。tag_ids は JSON の配列（文字列の ID）
+    "handover_threads": f"""
+CREATE TABLE IF NOT EXISTS handover_threads (
+    {_GUILD_COL},
+    thread_id      TEXT NOT NULL,
+    channel_id     TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    owner_id       TEXT NOT NULL,
+    tag_ids        TEXT NOT NULL DEFAULT '[]',
+    created_at     TEXT NOT NULL,
+    archived       INTEGER NOT NULL DEFAULT 0,
+    last_synced_at TEXT,
+    deleted_at     TEXT,
+    PRIMARY KEY (guild_id, thread_id)
+);
+""",
+    # メッセージの最新スナップショット。削除は deleted_at を立てるだけで本文は残す。
+    # excluded_reason: emoji_only / term / llm_chatter / NULL、
+    # llm_class: 2 段目の判定 info / chatter / NULL（未判定）。P5・P15
+    "handover_messages": f"""
+CREATE TABLE IF NOT EXISTS handover_messages (
+    {_GUILD_COL},
+    message_id      TEXT NOT NULL,
+    thread_id       TEXT NOT NULL,
+    author_id       TEXT NOT NULL,
+    author_name     TEXT NOT NULL,
+    content         TEXT NOT NULL DEFAULT '',
+    created_at      TEXT NOT NULL,
+    edited_at       TEXT,
+    deleted_at      TEXT,
+    is_starter      INTEGER NOT NULL DEFAULT 0,
+    excluded_reason TEXT,
+    llm_class       TEXT,
+    sticker_count   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (guild_id, message_id)
+);
+""",
+    # 編集履歴（編集前の本文）。rev はメッセージごとに 1 から
+    "handover_message_revisions": f"""
+CREATE TABLE IF NOT EXISTS handover_message_revisions (
+    {_GUILD_COL},
+    message_id  TEXT NOT NULL,
+    rev         INTEGER NOT NULL,
+    content     TEXT NOT NULL,
+    captured_at TEXT NOT NULL,
+    PRIMARY KEY (guild_id, message_id, rev)
+);
+""",
+    # 添付・埋め込み画像の実体の所在。size はバイト数（int4 を超えうるので BIGINT）。
+    # status: ok / missing。source_url は埋め込み画像の元リンク（P5）
+    "handover_assets": f"""
+CREATE TABLE IF NOT EXISTS handover_assets (
+    {_GUILD_COL},
+    asset_id       TEXT NOT NULL,
+    message_id     TEXT NOT NULL,
+    source         TEXT NOT NULL,
+    filename       TEXT NOT NULL,
+    content_type   TEXT,
+    size           BIGINT NOT NULL DEFAULT 0,
+    sha256         TEXT,
+    storage_path   TEXT,
+    is_spoiler     INTEGER NOT NULL DEFAULT 0,
+    status         TEXT NOT NULL DEFAULT 'ok',
+    source_url     TEXT,
+    missing_reason TEXT,
+    PRIMARY KEY (guild_id, asset_id)
+);
+""",
+    # 生成した資料の履歴。doc_id は HD- + 16 進 8 桁（P6）。
+    # 失敗した build もトークン数と概算額を残す（月の上限の合計に入れる。P11）
+    "handover_docs": f"""
+CREATE TABLE IF NOT EXISTS handover_docs (
+    {_GUILD_COL},
+    doc_id         TEXT NOT NULL,
+    team_name      TEXT NOT NULL,
+    mode           TEXT NOT NULL,
+    period_from    TEXT,
+    period_to      TEXT,
+    created_by     TEXT NOT NULL,
+    created_at     TEXT NOT NULL,
+    drive_file_id  TEXT,
+    drive_link     TEXT,
+    file_path      TEXT,
+    status         TEXT NOT NULL DEFAULT 'building',
+    image_count    INTEGER NOT NULL DEFAULT 0,
+    source_count   INTEGER NOT NULL DEFAULT 0,
+    thread_count   INTEGER NOT NULL DEFAULT 0,
+    input_tokens   INTEGER NOT NULL DEFAULT 0,
+    output_tokens  INTEGER NOT NULL DEFAULT 0,
+    cost_usd       REAL NOT NULL DEFAULT 0,
+    failure_detail TEXT,
+    PRIMARY KEY (guild_id, doc_id)
+);
+""",
+    # 出典 ID → メッセージ（/handover trace の逆引き）
+    "handover_doc_sources": f"""
+CREATE TABLE IF NOT EXISTS handover_doc_sources (
+    {_GUILD_COL},
+    doc_id     TEXT NOT NULL,
+    source_id  TEXT NOT NULL,
+    message_id TEXT NOT NULL,
+    PRIMARY KEY (guild_id, doc_id, source_id)
+);
+""",
+    # 雑談判定の定型語と候補。status: candidate / active / rejected
+    "handover_chatter_terms": f"""
+CREATE TABLE IF NOT EXISTS handover_chatter_terms (
+    {_GUILD_COL},
+    term       TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'candidate',
+    hit_count  INTEGER NOT NULL DEFAULT 0,
+    decided_by TEXT,
+    decided_at TEXT,
+    PRIMARY KEY (guild_id, term)
+);
+""",
 }
+
+# v25（handover）で足したテーブル。マイグレーションと静的な検査が参照する
+HANDOVER_TABLES: tuple[str, ...] = (
+    "handover_forums",
+    "handover_tag_map",
+    "handover_threads",
+    "handover_messages",
+    "handover_message_revisions",
+    "handover_assets",
+    "handover_docs",
+    "handover_doc_sources",
+    "handover_chatter_terms",
+)
 
 # インデックス（guild_id を先頭に含む複合インデックス）
 INDEX_DDL = """
@@ -538,6 +705,10 @@ CREATE INDEX IF NOT EXISTS idx_progress_spar_links_guild ON progress_spar_links(
 CREATE INDEX IF NOT EXISTS idx_progress_snapshots_node ON progress_snapshots(guild_id, node_id, snapshot_date);
 CREATE INDEX IF NOT EXISTS idx_stock_items_guild ON stock_items(guild_id, active_flag);
 CREATE INDEX IF NOT EXISTS idx_stock_movements_item ON stock_movements(guild_id, stock_item_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_handover_threads_channel ON handover_threads(guild_id, channel_id);
+CREATE INDEX IF NOT EXISTS idx_handover_messages_thread ON handover_messages(guild_id, thread_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_handover_assets_message ON handover_assets(guild_id, message_id);
+CREATE INDEX IF NOT EXISTS idx_handover_docs_team ON handover_docs(guild_id, team_name, created_at);
 """
 
 # ---------------------------------------------------------------------------
@@ -633,6 +804,11 @@ POSTGRES_VIEW_DDL = "\n".join(
 #    ダッシュボードで保存した名前が週次サマリー等へ反映されない不具合の解消。
 #    D2-1。開発中は v22 だったが、main 側の v22（機能廃止）と衝突したため
 #    マージ時に v24 へ採番し直した。migrations/023）
+# 25: 引き継ぎ資料（handover）の 9 テーブルを追加（handover_forums /
+#    handover_tag_map / handover_threads / handover_messages /
+#    handover_message_revisions / handover_assets / handover_docs /
+#    handover_doc_sources / handover_chatter_terms）。既存のテーブルと行には
+#    触れない。機能フラグ HANDOVER_ENABLED に関係なく作る。migrations/024）
 # 23: schedules に ui_style を追加（投票 UI 方式。'reaction' = 候補ごとに
 #    1メッセージ＋リアクション投票（従来）、'buttons' = 全候補を1メッセージに
 #    集約＋ボタン投票。既存行は 'reaction' のまま。migrations/022）
@@ -646,7 +822,7 @@ POSTGRES_VIEW_DDL = "\n".join(
 # 16: layer_sessions.layer_num を INTEGER から TEXT へ変更（/layer start は
 #    「シュリンク」等のテキスト層番号を受け付ける仕様。PostgreSQL では
 #    asyncpg の DataError になっていた。migrations/015）
-SCHEMA_VERSION = 24
+SCHEMA_VERSION = 25
 
 # 改訂版スキーマ（マルチテナント版）。テーブル定義のみ。
 SCHEMA = "\n".join(TABLE_DDL.values())
@@ -1131,6 +1307,9 @@ class Database:
         if version < 24:
             await self._migrate_v24_club_name_key()
 
+        if version < 25:
+            await self._migrate_v25_handover()
+
         await self._set_user_version(SCHEMA_VERSION)
         log.info("スキーマバージョンを %d に更新しました。", SCHEMA_VERSION)
 
@@ -1399,6 +1578,23 @@ class Database:
         for name in ("stock_items", "stock_movements"):
             await self._executescript(ddl_map[name])
         log.info("stock_items / stock_movements テーブルを作成しました（v19）。")
+
+    async def _migrate_v25_handover(self) -> None:
+        """
+        v25: 引き継ぎ資料（handover）の 9 テーブルを追加する（冪等）。
+
+        新規 DB では init_schema / _connect_pg が CREATE TABLE IF NOT EXISTS で
+        作成済みだが、既存 DB でも確実に作られるようここでも実行する
+        （v18 / v19 と同じ方式）。インデックスは connect() の最後に INDEX_DDL で作る。
+
+        **既存のテーブルと行には一切触れない。** 追加されるのは空のテーブルだけで、
+        機能フラグ HANDOVER_ENABLED が無効でも作る（フラグを後から有効にしたときに
+        スキーマの版を切り直さずに済むようにするため）。
+        """
+        ddl_map = TABLE_DDL_PG if self._is_pg else TABLE_DDL
+        for name in HANDOVER_TABLES:
+            await self._executescript(ddl_map[name])
+        log.info("handover の %d テーブルを作成しました（v25）。", len(HANDOVER_TABLES))
 
     async def _migrate_v18_progress_snapshots(self) -> None:
         """

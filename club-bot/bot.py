@@ -56,6 +56,22 @@ COGS = [
     "cogs.inventory",  # /stock 資材・消耗品の在庫
 ]
 
+# 引き継ぎ資料（handover）の拡張。HANDOVER_ENABLED が有効のときだけ読み込む。
+# COGS には入れない（COGS を全部読み込むテストの意味を変えないため）
+HANDOVER_EXTENSION = "cogs.handover"
+
+
+def _handover_on(handover_enabled: bool | None) -> bool:
+    return config.handover_enabled if handover_enabled is None else bool(handover_enabled)
+
+
+def extensions_to_load(handover_enabled: bool | None = None) -> list[str]:
+    """setup_hook が読み込む拡張の一覧。引数を省くと config.handover_enabled に従う。"""
+    if _handover_on(handover_enabled):
+        return [*COGS, HANDOVER_EXTENSION]
+    return list(COGS)
+
+
 # on_guild_join / 起動時の自動セットアップで投入するギルド別デフォルト設定
 # （ID 系は自動作成に成功した場合のみ保存される）
 #
@@ -141,15 +157,19 @@ def build_setup_guidance(auto_setup_ok: bool) -> str:
     return "\n".join(lines)
 
 
-def build_intents() -> discord.Intents:
+def build_intents(handover_enabled: bool | None = None) -> discord.Intents:
     """Bot が要求する Gateway Intents を返す。
 
-    特権インテントは `members`（班・メンバー管理で実使用）のみ。
-    `message_content` は要求しない: 本 Bot はスラッシュコマンドのみで動作し、
-    `on_message` ハンドラ・`message.content` 参照・prefix コマンドを一切持たない。
+    特権インテントは既定で `members`（班・メンバー管理で実使用）のみ。
+    `message_content` は既定で要求しない: 本 Bot はスラッシュコマンドのみで動作し、
+    `on_message` ハンドラ・`message.content` 参照・prefix コマンドを持たない。
     公開 Bot として不要な特権インテントを持たないことは、
     Bot Verification（100サーバー超）での審査負担も下げる。
     再混入は tests/test_intents.py の回帰テストで検出する。
+
+    例外は引き継ぎ資料（handover）で、`HANDOVER_ENABLED` が有効のときだけ
+    `message_content` を立てる（フォーラムの本文を集めるため。仕様 2 章の前提条件）。
+    引数を省くと config.handover_enabled に従う。
     """
     intents = discord.Intents.default()
     intents.guilds = True
@@ -157,19 +177,39 @@ def build_intents() -> discord.Intents:
     intents.messages = True  # Guild Messages（本文は含まない）
     intents.reactions = True  # Guild Message Reactions（日程調整の投票）
     intents.dm_messages = True  # Direct Messages
+    if _handover_on(handover_enabled):
+        intents.message_content = True  # handover だけが使う特権インテント（P1）
     return intents
 
 
 class ClubBot(commands.Bot):
     def __init__(self):
+        # handover の機能フラグ。インテントと prefix コマンドの止め方を同じ値で決める
+        self.handover_enabled = config.handover_enabled
         # command_prefix は commands.Bot の必須引数だが prefix コマンドは
-        # 一切定義していない（message_content を持たないため機能もしない）。
-        super().__init__(command_prefix="!club ", intents=build_intents(), help_command=None)
+        # 一切定義していない（既定では message_content を持たないため機能もしない）。
+        super().__init__(
+            command_prefix="!club ",
+            intents=build_intents(self.handover_enabled),
+            help_command=None,
+        )
 
         # プールサイズは環境変数 DB_POOL_MIN_SIZE / DB_POOL_MAX_SIZE で調整できる
         self.db = Database(config.db_path, database_url=config.database_url)
         self.todoist_manager = TodoistServiceManager(self.db)
         self._initial_guild_setup_done = False
+
+    async def process_commands(self, message: discord.Message) -> None:
+        """prefix コマンドの解釈。handover が有効のときは走らせない。
+
+        handover が有効だと message_content を持つので、全ギルドのメッセージの本文が
+        届く。そのまま解釈させると、prefix に続く語が CommandNotFound として ERROR ログに
+        出る（本文の一部がログに残り、誰でもログを埋められる）。この Bot は prefix
+        コマンドを持たないので、解釈そのものを止める。無効のときは従来どおり。
+        """
+        if getattr(self, "handover_enabled", False):
+            return
+        await super().process_commands(message)
 
     async def setup_hook(self) -> None:
         # DB 接続・スキーマ初期化（旧 DB は guild_id 自動マイグレーション）
@@ -199,8 +239,8 @@ class ClubBot(commands.Bot):
                 'print(Fernet.generate_key().decode())"）'
             )
 
-        # Cog 読み込み
-        for cog in COGS:
+        # Cog 読み込み（handover は HANDOVER_ENABLED が有効のときだけ）
+        for cog in extensions_to_load():
             try:
                 await self.load_extension(cog)
                 log.info("Cog 読み込み: %s", cog)

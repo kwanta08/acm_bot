@@ -22,8 +22,10 @@ Reminders モジュール（仕様 11.5）。
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, time, timedelta
 from itertools import groupby
+from pathlib import Path
 
 import discord
 from discord.ext import commands, tasks
@@ -162,6 +164,10 @@ def _build_grouped_description(
 
 
 class Reminders(commands.Cog):
+    #: 引き継ぎ資料（handover）のストレージの置き場。None なら HANDOVER_STORAGE_DIR
+    #: （未設定なら既定値）から決める。テストはインスタンス属性で差し替える
+    handover_storage_root: Path | None = None
+
     def __init__(self, bot: commands.Bot):
         self.bot = bot
         self.schedule_repo = ScheduleRepository(bot.db)
@@ -809,6 +815,9 @@ class Reminders(commands.Cog):
             channel = None
 
         deleted = await repo.purge_guild(guild_id)
+        # 引き継ぎ資料の添付・控えのファイルも消す（P22。機能フラグが無効でも消す）。
+        # 失敗しても DB の削除の結果と通知は変えない
+        await self._purge_handover_storage(guild_id)
         total = sum(deleted.values())
         # ギルド別設定のキャッシュに消したはずの値が残らないようにする
         config.invalidate_guild(guild_id)
@@ -822,6 +831,27 @@ class Reminders(commands.Cog):
         if channel is not None:
             await self._safe_send(guild_id, channel, content=f"```\n{summary}\n```")
         return deleted
+
+    async def _purge_handover_storage(self, guild_id: int) -> int:
+        """``{HANDOVER_STORAGE_DIR}/{guild_id}/`` を消す。失敗はログに残して 0 を返す。
+
+        handover の settings / storage は標準ライブラリだけを使うので、ここで
+        import しても重いライブラリは読み込まない。
+        """
+        try:
+            from cogs.handover.settings import HandoverSettings
+            from cogs.handover.storage import AssetStore
+
+            root = self.handover_storage_root or HandoverSettings.from_env().storage_dir
+            removed = await asyncio.to_thread(AssetStore(root).purge_guild, guild_id)
+        except Exception as e:  # noqa: BLE001  DB の削除の結果を変えない
+            log.warning(
+                "引き継ぎ資料のファイルの削除に失敗 (guild=%s): %s", guild_id, type(e).__name__
+            )
+            return 0
+        if removed:
+            log.info("引き継ぎ資料のファイルを削除しました (guild=%s, %d 件)", guild_id, removed)
+        return removed
 
     async def _notify_today_label(self, guild_id: int):
         svc = await self.bot.todoist_manager.for_guild(guild_id)

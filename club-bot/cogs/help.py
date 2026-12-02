@@ -55,6 +55,8 @@ CATEGORY_BY_COG: dict[str, str] = {
     "SetupWizard": "設定",
     "TodoistAdmin": "設定",
     "Data": "データ",
+    # 引き継ぎ資料（HANDOVER_ENABLED が有効のときだけ読み込む。cogs/handover/）
+    "HandoverCog": "引き継ぎ資料",
 }
 
 UNCATEGORIZED = "その他"
@@ -71,6 +73,7 @@ CATEGORY_ORDER: list[str] = [
     "レポート",
     "設定",
     "データ",
+    "引き継ぎ資料",
 ]
 
 # Discord の制限

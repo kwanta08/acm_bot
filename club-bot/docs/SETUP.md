@@ -51,12 +51,13 @@
    これが `DISCORD_TOKEN` です。**他人に見せない・SNS等に貼らない**でください。
 3. 同じ Bot 画面の「**Privileged Gateway Intents**」で、次の1つだけを**ONにして保存**します。
    - ✅ SERVER MEMBERS INTENT（班・メンバー管理でメンバー情報の取得に必要）
-   - ❌ MESSAGE CONTENT INTENT（**OFF のままにする**）
+   - ❌ MESSAGE CONTENT INTENT（**引き継ぎ資料の機能を使う場合だけ ON にする。使わないなら OFF のまま**。手順は [引き継ぎ資料を使う（任意）](#任意引き継ぎ資料を使う)）
    - ❌ PRESENCE INTENT（**OFF のままにする**）
 
-   本 Bot はスラッシュコマンドのみで動作し、メッセージ本文を読みません
-   （`on_message` ハンドラも prefix コマンドも持ちません）。
-   MESSAGE CONTENT を ON にしても機能は増えず、公開 Bot の審査負担が増えるだけです。
+   本 Bot のコマンドはスラッシュコマンドだけで、通常はメッセージ本文を読みません
+   （prefix コマンドも持ちません）。引き継ぎ資料の機能（`HANDOVER_ENABLED`。既定は無効）を
+   有効にしたときだけ、フォーラムの投稿の本文を読むために MESSAGE CONTENT を使います。
+   使わないのに ON にしても機能は増えず、公開 Bot の審査負担が増えるだけです。
 
 ## A-2. Bot をサーバーに招待する
 
@@ -512,6 +513,70 @@ $ sudo cp ~/club-bot/club-bot/deploy/club-bot.logrotate /etc/logrotate.d/club-bo
 
 ---
 
+# 【任意】引き継ぎ資料を使う
+
+フォーラムの投稿から班ごとの引き継ぎ資料（Word）を作り、Google Drive の共有ドライブに保存する機能です。
+**既定は無効**で、使わないなら何もしなくて構いません（特権インテントも要求しません）。
+使い方は [`GUIDE.md`](GUIDE.md) の 4.9、コマンドは [`OPERATION.md`](OPERATION.md) の 2 章を参照してください。
+
+> **有効にすると**: Bot 全体（導入している全サーバー）が MESSAGE CONTENT 特権インテントを持ちます。
+> 本文を保存するのは各サーバーの管理者が登録したフォーラムだけですが、**100 サーバーを超えて運営する場合は、
+> Discord の審査でこのインテントの用途を説明する必要があります**。また要約のため、投稿の本文などが
+> **Anthropic の Claude API に送られます**。導入するサークルへ、先に [プライバシーポリシー](PRIVACY.md) を案内してください。
+> 本番で有効にするかどうかは運営者の判断です（理由は [ADR 0040](adr/0040-handover-message-content-opt-in.md)）。
+
+## H-1. Developer Portal で MESSAGE CONTENT INTENT を ON にする
+
+[Discord Developer Portal](https://discord.com/developers/applications) → アプリ → 「**Bot**」→
+「**Privileged Gateway Intents**」で **MESSAGE CONTENT INTENT** を ON にして保存します。
+**必ず先に ON にしてください。** ON にしないまま `HANDOVER_ENABLED=true` で起動すると、Discord が接続を拒否し
+（discord.py の `PrivilegedIntentsRequired`。実機では確かめていません）、Bot はログインできず、
+導入している全サーバーで止まります。起動に失敗したら、まず Developer Portal の設定を確かめてください。
+
+## H-2. 依存と環境変数
+
+1. 依存を入れ直します（`pip install -r requirements.txt`。Word・画像・Claude API・Google Drive 用のライブラリが入ります。
+   これらは機能を使うときだけ読み込まれます）
+2. 保存先のフォルダを作り、bot を動かすユーザーが書けるようにします（既定は `/var/lib/acm_bot/handover`。
+   `HANDOVER_STORAGE_DIR` で変えられます）
+3. `.env` に次を書きます（一覧と既定値は `.env.example` の「引き継ぎ資料」の節）。**実際の値は `.env` にだけ書き、リポジトリへコミットしません**
+
+   | 変数 | 内容 |
+   |---|---|
+   | `HANDOVER_ENABLED` | `true` で有効 |
+   | `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/) で発行した API キー |
+   | `HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE` | サービスアカウントの鍵ファイル（JSON）のパス。権限は所有者だけが読める（`chmod 600`）に |
+   | `HANDOVER_STORAGE_DIR` ほか | 任意。月の費用の上限（`HANDOVER_MONTHLY_BUDGET_USD`、既定 50 ドル）など |
+
+## H-3. Google Drive の共有ドライブにサービスアカウントを足す
+
+1. Google Cloud でプロジェクトを選び、**Google Drive API を有効**にして、サービスアカウントと鍵（JSON）を作ります
+2. 資料を保存する**共有ドライブ**を開き、「メンバーを管理」でサービスアカウントのメールアドレスを
+   **コンテンツ管理者**として追加します（共有ドライブ以外には保存しません）
+3. 共有ドライブの ID（URL の末尾の英数字）を、各サークルの管理者が `/handover setup` に入力します。
+   **別のサークルの共有ドライブの ID を入れると、そこへ書けてしまう**ので、各サークルの管理者に自分のドライブの ID を確認してもらってください
+
+## H-4. 費用の上限を二重にかける
+
+- Bot は月の費用の概算が `HANDOVER_MONTHLY_BUDGET_USD` に達すると、summary モードを止めます
+  （80% で運営者に DM）。ただしこれは使ったトークン数からの**概算**です
+- **Anthropic Console の利用上限（Spend limit）も同額にしてください。** 実際の請求の上限は Console 側が守ります
+
+## H-5. 起動して `/handover setup`
+
+1. bot を再起動します（`sudo systemctl restart club-bot.service`）。Discord で `/handover` が出ることを確かめます（反映に時間がかかることがあります）
+2. 各サーバーの管理者が、Discord で `/handover setup forum:<フォーラム>` を実行し、タグと班の対応と
+   Google Drive の保存先を設定します
+3. `/handover sync` → `/handover build team:<班> mode:raw` の順で、まず LLM を使わない raw モードで動作を確かめるのがおすすめです
+
+> 実際の Discord・Claude API・Google Drive に接続しての動作確認は、この手順書を書いた時点では行っていません。
+> 初回は小さなフォーラムで試してください。
+
+**無効に戻すとき**: `HANDOVER_ENABLED` を外して再起動します。MESSAGE CONTENT INTENT も OFF に戻せます。
+保存済みのデータとファイルは残ります（サーバーごとの削除は [OPERATION.md](OPERATION.md) の「データの削除」）。
+
+---
+
 # トラブルシューティング
 
 | 症状 | 確認すること |
@@ -519,7 +584,7 @@ $ sudo cp ~/club-bot/club-bot/deploy/club-bot.logrotate /etc/logrotate.d/club-bo
 | 起動時「必須設定が不足しています」 | `~/club-bot/.env` の `DISCORD_TOKEN` と `GUILD_ID` が埋まっているか |
 | スラッシュコマンドが Discord に出ない | 招待時に `applications.commands` を付けたか / コマンドはグローバル登録のため反映に最大1時間程度かかることがある（Ctrl+R でクライアント再起動も試す） |
 | メンバー一覧が取れない | Developer Portal で **SERVER MEMBERS INTENT** が ON か |
-| 投票のリアクションが反映されない | Bot に **Add Reactions** / **Read Message History** 権限があるか（MESSAGE CONTENT INTENT は不要。OFF のままで正常です） |
+| 投票のリアクションが反映されない | Bot に **Add Reactions** / **Read Message History** 権限があるか（引き継ぎ資料の機能を使わないなら MESSAGE CONTENT INTENT は不要。OFF のままで正常です） |
 | `/health` で Todoist が「未登録」 | そのサーバーで `/todoist-setup` を実行したか。`ENCRYPTION_KEY` が `.env` に正しく設定されているか |
 | `sudo systemctl status` が failed | `journalctl -u club-bot -e` で赤いエラー行を確認。多くは `.env` かパスのミス |
 | SSHで接続できない | IPアドレス/ユーザー名/パスワード、さくらの「パケットフィルタ」でSSH(22)が許可されているか |

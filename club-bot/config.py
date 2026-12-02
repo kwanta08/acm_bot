@@ -76,6 +76,19 @@ def _get_int(name: str, default: int | None = None) -> int | None:
         return default
 
 
+_TRUE_VALUES = frozenset({"1", "true", "yes", "on"})
+
+
+def _get_bool(name: str, default: bool = False) -> bool:
+    """真偽値。1/true/yes/on なら True、0/false/no/off なら False、それ以外は既定値。"""
+    raw = _clean(os.getenv(name, "")).lower()
+    if raw in _TRUE_VALUES:
+        return True
+    if raw in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
 def _get_int_list(name: str) -> list[int]:
     raw = _clean(os.getenv(name, ""))
     if not raw:
@@ -256,6 +269,11 @@ class Config:
     # PostgreSQL 接続 URL（本番の NocoDB 構成用。
     # 設定時は PostgreSQL に接続し、db_path の SQLite は使わない）
     database_url: str = _get_str("DATABASE_URL")
+
+    # 引き継ぎ資料（handover）の機能フラグ（既定は無効）。有効のときだけ
+    # Message Content Intent を要求し、cogs.handover を読み込む（bot.py）。
+    # 無効のときの Bot の動作（インテント・読み込む Cog）は従来と同じ
+    handover_enabled: bool = _get_bool("HANDOVER_ENABLED", False)
 
     # データベース接続（設定読み込み用。setup_hook で接続後に保持される）
     _db: Database | None = None

@@ -29,7 +29,8 @@ python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().d
 ```
 
 - Discord Developer Portal で ON にする特権インテントは **SERVER MEMBERS のみ**。
-  `MESSAGE CONTENT` と `PRESENCE` は **OFF のまま**にしてください
+  `PRESENCE` は **OFF のまま**にしてください。`MESSAGE CONTENT` は、引き継ぎ資料の機能
+  （`HANDOVER_ENABLED`）を使う場合だけ ON にします。使わないなら OFF のままです
 - 起動すると最小権限の招待URLがログに出力されます
 - ローカルは SQLite（`DB_PATH`）、本番は `DATABASE_URL=postgresql://...` で
   PostgreSQL に切り替わります
@@ -71,7 +72,7 @@ CI は SQLite（Python 3.10 / 3.11 / 3.12）と PostgreSQL 16 の両方で回し
 |---|---|
 | `bot.py` | エントリポイント。Cog の読み込み・`on_guild_join` の自動セットアップ・自動ジョブの登録 |
 | `config.py` | 設定の解決。`config.for_guild(guild_id)` がギルド別設定をキャッシュ付きで返す |
-| `cogs/` | 機能ごとのスラッシュコマンド群（19 Cog） |
+| `cogs/` | 機能ごとのスラッシュコマンド群（19 Cog。これに加えて、`HANDOVER_ENABLED` が有効のときだけ読み込むパッケージ `cogs/handover/` がある） |
 | `services/` | ドメインロジックと外部連携（Todoist・日程調整・積層記録・進捗集計） |
 | `repositories/` | DB アクセス。**全メソッドが第1引数に `guild_id` を必須で取る** |
 | `utils/` | DB 接続（`db.py`）・権限判定（`permissions.py`）・暗号化（`crypto.py`）・通知 |
@@ -102,9 +103,28 @@ CI は SQLite（Python 3.10 / 3.11 / 3.12）と PostgreSQL 16 の両方で回し
 
 ### インテント
 
-特権インテントは **`members` のみ**です。`message_content` は要求せず、
-`on_message` ハンドラも prefix コマンドも持ちません。
+特権インテントは既定で **`members` のみ**です。`message_content` は要求せず、
+`cogs/handover/` 以外に `on_message` ハンドラも prefix コマンドもありません。
 **再混入は `tests/test_intents.py` の回帰テストで検出します。**
+
+例外は引き継ぎ資料の機能（`cogs/handover/`）です。環境変数 `HANDOVER_ENABLED`
+（**既定は無効**）が有効のときだけ `message_content` を要求し、Cog を読み込みます。
+無効のときは従来どおり特権インテントを要求しません
+（理由は [ADR 0040](docs/adr/0040-handover-message-content-opt-in.md)、
+設定は `.env.example` の「引き継ぎ資料」の節）。
+
+### 引き継ぎ資料（handover）
+
+フォーラムの投稿を班ごとの Word（.docx）にまとめ、Google Drive の共有ドライブへ保存する機能です
+（仕様は [`docs/handover-spec.md`](docs/handover-spec.md)）。`/handover setup` で登録した
+フォーラムの本文・添付を保存し、要約のために Claude API を使います。
+
+- 状態は guild_id つきの 9 テーブル（スキーマ v25。`TABLES` には含めず、`/data export` の対象外）。
+  添付と控えのファイルは `HANDOVER_STORAGE_DIR/{guild_id}/` に置き、ギルドのデータ削除でファイルも消します
+- Word・画像・Claude API・Google Drive のライブラリは、機能を使うときまで import しません
+  （`tests/test_handover_lazy_imports.py`）
+- 手順は [`docs/SETUP.md`](docs/SETUP.md)、コマンドは [`docs/OPERATION.md`](docs/OPERATION.md)、
+  保存する情報は [`docs/PRIVACY.md`](docs/PRIVACY.md) を参照
 
 ### 機体進捗の集計
 

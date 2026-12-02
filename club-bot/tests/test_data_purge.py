@@ -231,6 +231,69 @@ _SEED_SQL: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
         (),
     ),
+    # handover（v25）。主キーは guild_id 先頭なのでギルド間で衝突しない
+    "handover_forums": (
+        (
+            "INSERT INTO handover_forums (guild_id, channel_id, created_at, updated_at)"
+            " VALUES (?, 'f1', '2026-01-01', '2026-01-01')"
+        ),
+        (),
+    ),
+    "handover_tag_map": (
+        (
+            "INSERT INTO handover_tag_map (guild_id, channel_id, tag_id, team_name)"
+            " VALUES (?, 'f1', 't1', '構造')"
+        ),
+        (),
+    ),
+    "handover_threads": (
+        (
+            "INSERT INTO handover_threads (guild_id, thread_id, channel_id, title,"
+            " owner_id, created_at)"
+            " VALUES (?, 'th1', 'f1', '積層の手順', 'u1', '2026-01-01')"
+        ),
+        (),
+    ),
+    "handover_messages": (
+        (
+            "INSERT INTO handover_messages (guild_id, message_id, thread_id, author_id,"
+            " author_name, content, created_at)"
+            " VALUES (?, 'm1', 'th1', 'u1', '山田', '本文', '2026-01-01')"
+        ),
+        (),
+    ),
+    "handover_message_revisions": (
+        (
+            "INSERT INTO handover_message_revisions (guild_id, message_id, rev, content,"
+            " captured_at) VALUES (?, 'm1', 1, '編集前', '2026-01-01')"
+        ),
+        (),
+    ),
+    "handover_assets": (
+        (
+            "INSERT INTO handover_assets (guild_id, asset_id, message_id, source, filename)"
+            " VALUES (?, 'a1', 'm1', 'attachment', 'jig.png')"
+        ),
+        (),
+    ),
+    "handover_docs": (
+        (
+            "INSERT INTO handover_docs (guild_id, doc_id, team_name, mode, created_by,"
+            " created_at) VALUES (?, 'HD-00000001', '構造', 'summary', 'u1', '2026-01-01')"
+        ),
+        (),
+    ),
+    "handover_doc_sources": (
+        (
+            "INSERT INTO handover_doc_sources (guild_id, doc_id, source_id, message_id)"
+            " VALUES (?, 'HD-00000001', 'S-001', 'm1')"
+        ),
+        (),
+    ),
+    "handover_chatter_terms": (
+        ("INSERT INTO handover_chatter_terms (guild_id, term) VALUES (?, 'おつかれ')"),
+        (),
+    ),
 }
 
 
