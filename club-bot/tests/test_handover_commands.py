@@ -605,7 +605,7 @@ def test_drive_settings_modal_saves_and_validates(tmp_path):
             await view.open_drive(click)
             (modal,) = click.of("send_modal")
             assert isinstance(modal, DriveSettingsModal)
-            assert modal.drive_input.default == "fake-shared-drive"  # 今の値を初期値に
+            assert modal.drive_input.default == "fake-root-folder"  # 今の値を初期値に
 
             settings = SettingsRepository(env.db)
             modal.drive_input._value = "0ABCdef_12-xyz"
@@ -616,7 +616,7 @@ def test_drive_settings_modal_saves_and_validates(tmp_path):
             assert await settings.get(G, KEY_DRIVE_PARENT) == "folder_ID-123"
             assert await settings.get(GB, KEY_DRIVE_ID) is None
 
-            modal.parent_input._value = ""  # 省略すると共有ドライブの直下
+            modal.parent_input._value = ""  # 省略すると保存先フォルダの直下
             await modal.on_submit(FakeInteraction(env.guild))
             assert await settings.get(G, KEY_DRIVE_PARENT) is None
 
@@ -826,7 +826,7 @@ def test_build_failures_are_reported_as_in_spec_chapter_10(tmp_path):
                 (_result("upload_failed", doc_id="HD-00000002", message="Google Drive への保存に失敗"),
                  ["HD-00000002", "/handover history"]),
                 (_result("budget_blocked", message="上限に達しました"), ["mode: raw"]),
-                (_result("not_configured", message="共有ドライブが設定されていません"), ["共有ドライブ"]),
+                (_result("not_configured", message="保存先フォルダが設定されていません"), ["保存先フォルダ"]),
                 (_result("no_content", message="対象の期間に、この班の投稿がありません。"), ["投稿がありません"]),
             ]
             for result, needles in cases:
@@ -909,8 +909,8 @@ def test_real_pipeline_llm_outage_then_raw_by_button(tmp_path):
     run(scenario())
 
 
-def test_default_drive_without_service_account_file_stops_before_the_llm(tmp_path, caplog):
-    """既定の配線（drive を渡さない）でサービスアカウントのファイルが未設定なら、LLM を呼ぶ前に
+def test_default_drive_without_credentials_stops_before_the_llm(tmp_path, caplog):
+    """既定の配線（drive を渡さない）で資格情報のファイルが未設定なら、LLM を呼ぶ前に
     「設定が足りない」と返し、ログにも設定の誤りと分かる行を出す（全体評価 指摘 2）。"""
     import logging
 
@@ -918,6 +918,7 @@ def test_default_drive_without_service_account_file_stops_before_the_llm(tmp_pat
         env = await Env(tmp_path).open()
         try:
             assert env.base.settings.google_service_account_file is None
+            assert env.base.settings.google_oauth_token_file is None
             llm = FakeLLM()
             cog = env.cog(llm=llm, drive=None)
             caplog.set_level(logging.INFO)
@@ -925,7 +926,7 @@ def test_default_drive_without_service_account_file_stops_before_the_llm(tmp_pat
             await _call(cog, "build", it, "設計")
             assert llm.calls == [], "設定が欠けているのに LLM を呼んだ"
             text = it.last_embed().description
-            assert "サービスアカウント" in text and "設定" in text
+            assert "資格情報" in text and "設定" in text
             assert "時間をおいて" not in text
             assert await env.repo().list_docs() == []
             assert "設定の誤り" in caplog.text
@@ -1414,7 +1415,7 @@ def test_history_lists_this_guilds_docs_and_offers_reupload_to_leaders(tmp_path)
             await view.reupload.callback(press)
             (up,) = env.base.drive.uploads
             assert Path(up.local_path) == copy.resolve() and up.team_name == "設計"
-            assert up.drive_id == "fake-shared-drive"
+            assert up.drive_id == "fake-root-folder"
             doc = await env.repo().get_doc(failed)
             assert doc["status"] == "delivered" and doc["drive_link"].endswith("fake-file-1")
             assert "fake-file-1" in press.last_embed().description

@@ -415,10 +415,10 @@ async def build_document(
     drive_id = (await settings_repo.get(guild_id, KEY_DRIVE_ID) or "").strip()
     if not drive_id:
         return BuildResult(
-            "not_configured", message="共有ドライブが設定されていません（/handover setup）。"
+            "not_configured", message="保存先フォルダが設定されていません（/handover setup）。"
         )
     parent_id = (await settings_repo.get(guild_id, KEY_DRIVE_PARENT) or "").strip() or None
-    # Drive に上げるためのホスト側の設定（サービスアカウント）。LLM を呼ぶ前に確かめる
+    # Drive に上げるためのホスト側の設定（OAuth のトークン等）。LLM を呼ぶ前に確かめる
     problem = await drive_config_problem(ctx.drive)
     if problem:
         log.error("handover build: Drive の設定の誤り (guild=%s): %s", guild_id, problem)
@@ -673,7 +673,7 @@ async def _build(
                                           team_name=team_name, drive_id=drive_id,
                                           parent_folder_id=parent_id)
     except DriveConfigError as exc:
-        # 時間では直らない（ホスト側の設定・共有ドライブのメンバー・ID）。文言に秘密情報は無い
+        # 時間では直らない（ホスト側の設定・保存先フォルダへの権限・ID）。文言に秘密情報は無い
         log.error("handover build: Drive の設定の誤り (guild=%s, doc=%s): %s",
                   guild_id, run.doc_id, exc)
         return await run.finish(

@@ -1,12 +1,16 @@
-"""Google Drive への保存（共有ドライブのみ）。
+"""Google Drive への保存（マイドライブのフォルダ。ADR 0041）。
 
-資料は共有ドライブの「班名のフォルダ」に置く。班フォルダは、親（設定された親
-フォルダ。無ければ共有ドライブの直下）の下で名前が班名に一致するものを探し、無ければ
-作る。フォルダ ID は保存しない（P10）。同名のフォルダが複数あるときは、作成日時が
-いちばん古いものを使う。
+資料は、運営者が指定したマイドライブのルートフォルダの下の「班名のフォルダ」に置く。
+班フォルダは、親（設定された親フォルダ。無ければルートフォルダ）の下で名前が班名に
+一致するものを探し、無ければ作る。フォルダ ID は保存しない（P10）。同名のフォルダが
+複数あるときは、作成日時がいちばん古いものを使う。
 
-- Drive API の呼び出しにはすべて ``supportsAllDrives=True`` を付ける（一覧には
-  ``includeItemsFromAllDrives=True`` も付ける）
+認証は 2 方式ある（ADR 0041）。環境変数 ``HANDOVER_GOOGLE_OAUTH_TOKEN_FILE`` があれば
+OAuth ユーザー認証（運営者本人のアカウントとして保存する。こちらが通常の方式）、
+無ければサービスアカウント（後方互換）。
+
+- 検索は保存先フォルダの配下に限る（``'<フォルダ ID>' in parents``）。共有ドライブ前提の
+  ``corpora="drive"`` / ``driveId`` / ``supportsAllDrives`` は使わない
 - 同期 SDK の呼び出しは ``asyncio.to_thread`` 経由で動かす
 - 失敗したら最初の 1 回に加えて最大 ``MAX_RETRIES`` 回再試行し、それでも失敗なら
   ``DriveError``。資格情報の未設定・読み込み失敗と、再試行しても直らない 4xx は
@@ -63,8 +67,8 @@ class DriveError(Exception):
 class DriveConfigError(DriveError):
     """設定の誤りで保存できない（時間をおいても直らない）。
 
-    サービスアカウントのファイルの未設定・読めない、共有ドライブへの権限が無い（401 / 403）、
-    共有ドライブ・親フォルダが見つからない（404）。メッセージに秘密情報を入れない。
+    資格情報ファイルの未設定・読めない、保存先フォルダへの権限が無い（401 / 403）、
+    保存先フォルダ・親フォルダが見つからない（404）。メッセージに秘密情報を入れない。
     """
 
 
@@ -73,6 +77,8 @@ _CONFIG_STATUSES = frozenset({401, 403, 404})
 
 
 class DriveClient(Protocol):
+    # ``drive_id`` は名前の由来こそ共有ドライブ時代のものだが、ADR 0041 以後は
+    # 「保存先ルートフォルダの ID」を指す（settings のキー名も互換のため維持）。
     async def upload(
         self,
         *,
@@ -161,11 +167,35 @@ def _build_service_from_file(path: Path) -> Any:
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
+def _build_service_from_oauth_file(path: Path) -> Any:
+    """OAuth のトークンファイルから Drive のサービスを作る（同期）。
+
+    トークンは運営者が一度だけ同意して得た authorized user 形式の JSON（refresh token を
+    含む）。アクセストークンの期限が切れていれば、SDK のトランスポートがリクエスト時に
+    refresh token で自動更新する（この関数自体はネットワークに出ない）。
+    """
+    from google.oauth2.credentials import Credentials
+    from googleapiclient.discovery import build
+
+    creds = Credentials.from_authorized_user_file(str(path), SCOPES)
+    return build("drive", "v3", credentials=creds, cache_discovery=False)
+
+
+def _readable(path: Path) -> bool:
+    try:
+        with open(path, "rb") as fh:
+            fh.read(1)
+        return True
+    except OSError:
+        return False
+
+
 class GoogleDriveClient:
     """``DriveClient`` の実装。
 
     ``service_factory`` は同期の関数で、Drive のサービスオブジェクトを返す。省略すると
-    ``service_account_file`` から作る。サービスは呼び出しのたびに作る
+    資格情報のファイルから作る（``oauth_token_file`` があれば OAuth、無ければ
+    ``service_account_file``）。サービスは呼び出しのたびに作る
     （httplib2 はスレッドをまたいで共有できないため）。
     """
 
@@ -173,10 +203,12 @@ class GoogleDriveClient:
         self,
         service_account_file: Path | None = None,
         *,
+        oauth_token_file: Path | None = None,
         service_factory: Callable[[], Any] | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
     ) -> None:
         self._file = service_account_file
+        self._oauth_file = oauth_token_file
         self._service_factory = service_factory
         self._sleep = sleep
 
@@ -185,24 +217,19 @@ class GoogleDriveClient:
     async def check_config(self) -> str | None:
         """保存の準備ができているか（ネットワークには出ない）。欠けていればその説明。
 
-        見るのはサービスアカウントのファイルの指定と、そのファイルが読めるかだけ。
+        見るのは資格情報ファイルの指定と、そのファイルが読めるかだけ。
         説明にパスや中身を入れない。
         """
         if self._service_factory is not None:
             return None
+        if self._oauth_file is not None:
+            if not await asyncio.to_thread(_readable, Path(self._oauth_file)):
+                return "Google OAuth のトークンファイルを読めません"
+            return None
         if self._file is None:
-            return ("Google サービスアカウントのファイルが設定されていません"
-                    "（HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE）")
-
-        def readable(path: Path) -> bool:
-            try:
-                with open(path, "rb") as fh:
-                    fh.read(1)
-                return True
-            except OSError:
-                return False
-
-        if not await asyncio.to_thread(readable, Path(self._file)):
+            return ("Google の資格情報が設定されていません"
+                    "（HANDOVER_GOOGLE_OAUTH_TOKEN_FILE）")
+        if not await asyncio.to_thread(_readable, Path(self._file)):
             return "Google サービスアカウントのファイルを読めません"
         return None
 
@@ -216,7 +243,7 @@ class GoogleDriveClient:
         parent_folder_id: str | None,
     ) -> DriveFile:
         if not drive_id:
-            raise DriveError("共有ドライブの ID が設定されていません")
+            raise DriveError("保存先フォルダの ID が設定されていません")
         if not team_name.strip():
             raise DriveError("班名が空です")
         if not Path(local_path).is_file():
@@ -245,9 +272,9 @@ class GoogleDriveClient:
                 reason = _describe(e)
                 last = attempt == attempts - 1
                 if _is_permanent(e) and _status_of(e) in _CONFIG_STATUSES:
-                    log.error("Drive の設定の誤り（権限か共有ドライブの ID）: %s", reason)
+                    log.error("Drive の設定の誤り（権限か保存先フォルダの ID）: %s", reason)
                     raise DriveConfigError(
-                        f"共有ドライブへの権限か ID を確かめてください: {reason}"
+                        f"保存先フォルダへの権限か ID を確かめてください: {reason}"
                     ) from None
                 if last or _is_permanent(e):
                     log.error("Drive への保存に失敗しました: %s", reason)
@@ -265,10 +292,14 @@ class GoogleDriveClient:
             except Exception as e:  # noqa: BLE001
                 log.error("Drive の資格情報を読み込めませんでした: %s", type(e).__name__)
                 raise _ConfigProblem("Drive の資格情報を読み込めませんでした") from None
-        if self._file is None:
-            raise _ConfigProblem("Google サービスアカウントのファイルが設定されていません")
+        if self._oauth_file is not None:
+            builder, path = _build_service_from_oauth_file, self._oauth_file
+        elif self._file is not None:
+            builder, path = _build_service_from_file, self._file
+        else:
+            raise _ConfigProblem("Google の資格情報が設定されていません")
         try:
-            return _build_service_from_file(self._file)
+            return builder(path)
         except Exception as e:  # noqa: BLE001 - パスや中身を含みうるので型名だけ
             log.error("Drive の資格情報を読み込めませんでした: %s", type(e).__name__)
             raise _ConfigProblem("Drive の資格情報を読み込めませんでした") from None
@@ -286,12 +317,12 @@ class GoogleDriveClient:
         from googleapiclient.http import MediaFileUpload
 
         service = self._service()
-        parent = parent_folder_id or drive_id  # 共有ドライブの直下は ID が drive_id と同じ
-        folder_id = self._find_or_create_folder(service, team_name, drive_id, parent)
+        parent = parent_folder_id or drive_id  # 親が無ければ保存先ルートフォルダの直下
+        folder_id = self._find_or_create_folder(service, team_name, parent)
 
         if is_retry:
             # 前の試行は応答が届かなかっただけで、作成は成功していたかもしれない
-            done = self._find_uploaded(service, drive_id, folder_id, token)
+            done = self._find_uploaded(service, folder_id, token)
             if done is not None:
                 return done
 
@@ -306,7 +337,6 @@ class GoogleDriveClient:
                 },
                 media_body=media,
                 fields="id, webViewLink",
-                supportsAllDrives=True,
             )
             .execute()
         )
@@ -317,7 +347,7 @@ class GoogleDriveClient:
         return DriveFile(file_id=str(file_id), web_link=str(link))
 
     def _find_uploaded(
-        self, service: Any, drive_id: str, folder_id: str, token: str
+        self, service: Any, folder_id: str, token: str
     ) -> DriveFile | None:
         query = (
             f"appProperties has {{ key='{UPLOAD_TOKEN_KEY}' and value='{token}' }}"
@@ -327,10 +357,6 @@ class GoogleDriveClient:
             service.files()
             .list(
                 q=query,
-                corpora="drive",
-                driveId=drive_id,
-                includeItemsFromAllDrives=True,
-                supportsAllDrives=True,
                 spaces="drive",
                 pageSize=1,
                 fields="files(id, webViewLink)",
@@ -345,7 +371,7 @@ class GoogleDriveClient:
         return DriveFile(file_id=file_id, web_link=str(link))
 
     def _find_or_create_folder(
-        self, service: Any, team_name: str, drive_id: str, parent: str
+        self, service: Any, team_name: str, parent: str
     ) -> str:
         query = (
             f"name = '{escape_query_literal(team_name)}'"
@@ -356,10 +382,6 @@ class GoogleDriveClient:
             service.files()
             .list(
                 q=query,
-                corpora="drive",
-                driveId=drive_id,
-                includeItemsFromAllDrives=True,
-                supportsAllDrives=True,
                 spaces="drive",
                 orderBy="createdTime",  # 同名が複数あれば、いちばん古いものを使う
                 pageSize=10,
@@ -375,7 +397,6 @@ class GoogleDriveClient:
             .create(
                 body={"name": team_name, "mimeType": FOLDER_MIME, "parents": [parent]},
                 fields="id",
-                supportsAllDrives=True,
             )
             .execute()
         )

@@ -409,7 +409,7 @@ def test_summary_build_embeds_every_image_and_links_every_statement(tmp_path):
             assert len(env.drive.uploads) == 1
             up = env.drive.uploads[0]
             assert up.team_name == TEAM
-            assert up.drive_id == "fake-shared-drive"
+            assert up.drive_id == "fake-root-folder"
             assert up.filename == f"引き継ぎ_{TEAM}_20261115_{res.doc_id}.docx"
             assert res.report is not None and res.report.ok
             assert res.missing_images == [] and res.failed_threads == []
