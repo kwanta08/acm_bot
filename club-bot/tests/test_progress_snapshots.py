@@ -24,7 +24,7 @@ import re
 import sqlite3
 import sys
 import tempfile
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from types import SimpleNamespace
 from unittest import mock
 
@@ -34,6 +34,7 @@ sys.modules.setdefault("dotenv", mock.MagicMock())  # config が読む
 
 import pytest
 
+import cogs.progress as progress_module
 from cogs.progress import Progress
 from repositories.progress_repository import ProgressRepository
 from services.milestone_service import (
@@ -46,11 +47,19 @@ from services.milestone_service import (
     sparkline,
 )
 from utils.db import SCHEMA_VERSION, TABLE_DDL, TABLE_DDL_PG, Database
+from utils.parser import TZ
 from utils.permissions import Level, command_required_level
 
 G1 = 100000000000000001
 G2 = 200000000000000002
 TODAY = date(2026, 8, 31)
+# コマンド（progress_history）は実時計（cogs.progress の now）で
+# 「直近 N 日」の窓を決める。種データは TODAY 基準で作るため、
+# コマンド経由のテストでは now をこの固定時刻に差し替えて合わせる。
+# 差し替え先は import 時に掴んだモジュール実体（progress_module）に限る
+# （他のテストの unload_extension / 再 load でモジュール実体が入れ替わると、
+# 別実体に patch が当たる。test_me.py の _permission の docstring 参照）
+NOW = datetime(2026, 8, 31, 10, 0, tzinfo=TZ)
 
 
 def run(coro):
@@ -598,7 +607,10 @@ def test_history_shows_a_sparkline_and_the_recent_gain():
                     G1, _day(offset), [{"node_id": "n1", "aggregated": value}]
                 )
             interaction = _Interaction()
-            await Progress.progress_history.callback(_cog(db), interaction, node="n1", days=60)
+            with mock.patch.object(progress_module, "now", return_value=NOW):
+                await Progress.progress_history.callback(
+                    _cog(db), interaction, node="n1", days=60
+                )
             text = interaction.text
             assert "主桁" in text
             assert any(ch in text for ch in "▁▂▃▄▅▆▇█"), "スパークラインが出ていない"
@@ -621,7 +633,10 @@ def test_history_does_not_claim_a_zero_gain_without_history():
                 G1, _day(0), [{"node_id": "n1", "aggregated": 0.4}]
             )
             interaction = _Interaction()
-            await Progress.progress_history.callback(_cog(db), interaction, node="n1", days=60)
+            with mock.patch.object(progress_module, "now", return_value=NOW):
+                await Progress.progress_history.callback(
+                    _cog(db), interaction, node="n1", days=60
+                )
             text = interaction.text
             assert "比較できる記録がまだありません" in text
             assert "+0.0" not in text

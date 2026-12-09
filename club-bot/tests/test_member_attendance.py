@@ -28,6 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 sys.modules.setdefault("dotenv", mock.MagicMock())  # config が読む
 
+import cogs.reports as reports_module
 from cogs.reports import Reports
 from repositories.member_repository import MemberRepository
 from repositories.schedule_repository import ScheduleRepository
@@ -430,7 +431,15 @@ def test_member_attendance_shows_rates_and_the_streak():
             await _closed_schedule(db, "old", days_ago=30, votes={"1": "ok", "2": "ok"})
             await _closed_schedule(db, "new", days_ago=10, votes={"1": "ng"})
             interaction = _Interaction()
-            await Reports.member_attendance.callback(_cog(db), interaction, months=3)
+            # コマンドは実時計（cogs.reports の now）で「直近 N ヶ月」の窓を
+            # 決める。種データは NOW 基準で作るため、now を NOW に差し替える。
+            # 差し替え先は import 時に掴んだモジュール実体（reports_module）に
+            # 限る。他のテストの unload_extension / 再 load で sys.modules や
+            # パッケージ属性の実体が入れ替わると、文字列指定や属性経由の patch は
+            # このファイルのクラスが見ているモジュールとは別の実体に当たる
+            # （test_me.py の _permission の docstring にある既知の落とし穴）
+            with mock.patch.object(reports_module, "now", return_value=NOW):
+                await Reports.member_attendance.callback(_cog(db), interaction, months=3)
             text = interaction.text
             assert "回答率" in text and "ok率" in text, "定義が書かれていない"
             assert "1回連続で未回答" in text, "連続未回答が出ていない"
