@@ -26,6 +26,7 @@
 | [0008](0008-dashboard-guild-scope.md) | ダッシュボードにおける `guild_id` スコープの強制層 | `accepted` |
 | [0009](0009-services-guild-id-freeze-lifted.md) | `services/` 変更禁止を解除し、services も `guild_id` を受け取る形へ改修する | `accepted`（未実装） |
 | [0040](0040-handover-message-content-opt-in.md) | 引き継ぎ資料の機能は Message Content Intent を機能フラグの後ろに置き、重いライブラリは遅延 import にする | `accepted`（本番で有効にするかは運営者の判断） |
+| [0041](0041-handover-mydrive-oauth.md) | 引き継ぎ資料の保存先は共有ドライブではなく、運営者のマイドライブのフォルダにし、認証は OAuth ユーザー認証にする | `accepted` |
 
 > **0010〜0039 が無いのはなぜか**: 0040 は開発者のローカルのメモ置き場の連番に合わせた番号で、
 > 間の番号はリポジトリには含まれていません。

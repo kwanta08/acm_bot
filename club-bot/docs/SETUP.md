@@ -515,7 +515,7 @@ $ sudo cp ~/club-bot/club-bot/deploy/club-bot.logrotate /etc/logrotate.d/club-bo
 
 # 【任意】引き継ぎ資料を使う
 
-フォーラムの投稿から班ごとの引き継ぎ資料（Word）を作り、Google Drive の共有ドライブに保存する機能です。
+フォーラムの投稿から班ごとの引き継ぎ資料（Word）を作り、Google Drive（運営者のマイドライブのフォルダ）に保存する機能です。
 **既定は無効**で、使わないなら何もしなくて構いません（特権インテントも要求しません）。
 使い方は [`GUIDE.md`](GUIDE.md) の 4.9、コマンドは [`OPERATION.md`](OPERATION.md) の 2 章を参照してください。
 
@@ -545,16 +545,47 @@ $ sudo cp ~/club-bot/club-bot/deploy/club-bot.logrotate /etc/logrotate.d/club-bo
    |---|---|
    | `HANDOVER_ENABLED` | `true` で有効 |
    | `ANTHROPIC_API_KEY` | [Anthropic Console](https://console.anthropic.com/) で発行した API キー |
-   | `HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE` | サービスアカウントの鍵ファイル（JSON）のパス。権限は所有者だけが読める（`chmod 600`）に |
+   | `HANDOVER_GOOGLE_OAUTH_TOKEN_FILE` | Google Drive の OAuth トークンファイル（JSON）のパス（H-3 で作ります）。権限は所有者だけが読める（`chmod 600`）に |
    | `HANDOVER_STORAGE_DIR` ほか | 任意。月の費用の上限（`HANDOVER_MONTHLY_BUDGET_USD`、既定 50 ドル）など |
 
-## H-3. Google Drive の共有ドライブにサービスアカウントを足す
+## H-3. Google Drive の OAuth トークンと保存先フォルダを用意する
 
-1. Google Cloud でプロジェクトを選び、**Google Drive API を有効**にして、サービスアカウントと鍵（JSON）を作ります
-2. 資料を保存する**共有ドライブ**を開き、「メンバーを管理」でサービスアカウントのメールアドレスを
-   **コンテンツ管理者**として追加します（共有ドライブ以外には保存しません）
-3. 共有ドライブの ID（URL の末尾の英数字）を、各サークルの管理者が `/handover setup` に入力します。
-   **別のサークルの共有ドライブの ID を入れると、そこへ書けてしまう**ので、各サークルの管理者に自分のドライブの ID を確認してもらってください
+保存は、Bot が**運営者本人として**運営者のマイドライブへ行います（理由は [ADR 0041](adr/0041-handover-mydrive-oauth.md)。
+共有ドライブは個人の Google アカウントでは作れないため使いません）。
+
+1. [Google Cloud Console](https://console.cloud.google.com/) でプロジェクトを選び、**Google Drive API を有効**にします
+2. 「OAuth 同意画面」を設定し、「認証情報」で **OAuth クライアント ID（種類: デスクトップアプリ）** を作って、
+   クライアントの JSON をダウンロードします（この JSON 自体は Bot には渡しません）
+3. Bot を動かすマシンで、一度だけ同意フローを実行してトークン JSON を作ります。
+   同意用のライブラリはこの場限りなので、その場で追加します
+
+   ```bash
+   pip install google-auth-oauthlib
+   python3 - <<'PY'
+   from google_auth_oauthlib.flow import InstalledAppFlow
+   flow = InstalledAppFlow.from_client_secrets_file(
+       "ダウンロードしたクライアント JSON のパス",
+       ["https://www.googleapis.com/auth/drive"],
+   )
+   creds = flow.run_console()  # 表示される URL をブラウザで開き、運営者の Google アカウントで同意する
+   open("handover_oauth_token.json", "w").write(creds.to_json())
+   PY
+   chmod 600 handover_oauth_token.json
+   ```
+
+   スコープは Drive 全体です（運営者が作った保存先フォルダを Bot が探すために必要です。
+   同意画面で対象を確かめてください）。
+   トークン JSON はアカウントへのアクセス権そのものなので、**リポジトリにコミットせず**、
+   パスを `.env` の `HANDOVER_GOOGLE_OAUTH_TOKEN_FILE` に書きます
+4. 運営者のマイドライブに、資料の保存先ルートフォルダ（例:「引き継ぎ資料」）を作ります。
+   班ごとのフォルダは Bot が自動で作ります。そのフォルダの ID（フォルダを開いた URL の末尾の英数字）を、
+   各サークルの管理者が `/handover setup` に入力します。
+   **保存先は運営者のマイドライブなので、別のサークルの管理者が他人のフォルダ ID を入れると、
+   運営者のドライブのそのフォルダへ書けてしまいます。** 各サークルの管理者には、運営者が案内した
+   フォルダ ID を確認してもらってください
+
+> サークル内での共有は、この保存先フォルダから先の段（例: 大学の Box への定期コピー）で担います。
+> 転送の設定は Bot の外の話なので、この手順書には含めていません（ADR 0041 を参照）。
 
 ## H-4. 費用の上限を二重にかける
 

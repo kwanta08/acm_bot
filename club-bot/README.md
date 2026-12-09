@@ -115,7 +115,7 @@ CI は SQLite（Python 3.10 / 3.11 / 3.12）と PostgreSQL 16 の両方で回し
 
 ### 引き継ぎ資料（handover）
 
-フォーラムの投稿を班ごとの Word（.docx）にまとめ、Google Drive の共有ドライブへ保存する機能です
+フォーラムの投稿を班ごとの Word（.docx）にまとめ、Google Drive のフォルダへ保存する機能です
 （仕様は [`docs/handover-spec.md`](docs/handover-spec.md)）。`/handover setup` で登録した
 フォーラムの本文・添付を保存し、要約のために Claude API を使います。
 
