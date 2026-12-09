@@ -66,7 +66,7 @@ def parse_date(text: str | None) -> date | None:
     try:
         # 'YYYY-MM-DD HH:MM' のような書式は先頭10文字だけ見る。
         # 日付だけ取り出すのでタイムゾーンは不要
-        return datetime.strptime(head[:10], "%Y-%m-%d").date()  # noqa: DTZ007
+        return datetime.strptime(head[:10], "%Y-%m-%d").date()
     except ValueError:
         return None
 
