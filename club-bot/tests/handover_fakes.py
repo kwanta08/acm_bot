@@ -1025,7 +1025,7 @@ class HandoverEnv:
         return HandoverRepo(self.db, guild_id)
 
     async def register(self, guild_id: int, forum: FakeForum, tag_map: dict[int, str], *,
-                       drive_id: str = "fake-shared-drive") -> None:
+                       drive_id: str = "fake-root-folder") -> None:
         """/handover setup が保存するもの（フォーラム・タグ対応・Drive の設定）を入れる。"""
         from cogs.handover import settings as handover_settings
         from repositories.settings_repository import SettingsRepository

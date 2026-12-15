@@ -508,14 +508,14 @@ def result_embed(guild_id: int, result: Any, *, team: str, mode: str) -> discord
 
 
 class DriveSettingsModal(discord.ui.Modal, title="Google Drive の設定"):
-    """共有ドライブの ID と親フォルダの ID（P10）。"""
+    """保存先フォルダの ID と親フォルダの ID（P10）。"""
 
     drive_input = discord.ui.TextInput(
-        label="共有ドライブの ID", placeholder="共有ドライブの URL の末尾の英数字",
+        label="保存先フォルダの ID", placeholder="フォルダの URL の末尾の英数字",
         required=True, max_length=100,
     )
     parent_input = discord.ui.TextInput(
-        label="親フォルダの ID（省略すると共有ドライブの直下）",
+        label="親フォルダの ID（省略すると保存先フォルダの直下）",
         required=False, max_length=100,
     )
 
@@ -541,7 +541,7 @@ class DriveSettingsModal(discord.ui.Modal, title="Google Drive の設定"):
             return
         await _send(interaction, embed=success_embed(
             "Google Drive の設定を保存しました",
-            "資料は共有ドライブの班ごとのフォルダに保存されます。",
+            "資料は保存先フォルダの班ごとのフォルダに保存されます。",
         ))
 
     async def on_error(self, interaction: discord.Interaction, error: Exception) -> None:
@@ -1178,7 +1178,10 @@ class HandoverCog(commands.Cog):
         self.now = now or _utc_now
         # LLM・Drive の SDK はここでは読み込まない（各実装が最初の呼び出しで遅延 import）
         self.llm = AnthropicLLM(self.settings) if llm is _DEFAULT else llm
-        self.drive = drive or GoogleDriveClient(self.settings.google_service_account_file)
+        self.drive = drive or GoogleDriveClient(
+            self.settings.google_service_account_file,
+            oauth_token_file=self.settings.google_oauth_token_file,
+        )
         self.build_document = build_document or pipeline.build_document
         self.trace_source = trace_source or pipeline.trace_source
         self.level_check: LevelCheck = level_check or _default_level_check
@@ -1395,7 +1398,7 @@ class HandoverCog(commands.Cog):
         drive_id = (drive_raw or "").strip()
         parent = (parent_raw or "").strip()
         if not _DRIVE_ID_RE.fullmatch(drive_id):
-            return "共有ドライブの ID は英数字・`-`・`_` で入力してください。"
+            return "保存先フォルダの ID は英数字・`-`・`_` で入力してください。"
         if parent and not _DRIVE_ID_RE.fullmatch(parent):
             return "親フォルダの ID は英数字・`-`・`_` で入力してください。"
         settings = SettingsRepository(self.db)
@@ -1445,7 +1448,7 @@ class HandoverCog(commands.Cog):
             settings = SettingsRepository(self.db)
             drive_id = (await settings.get(guild_id, KEY_DRIVE_ID) or "").strip()
             if not drive_id:
-                return False, "共有ドライブが設定されていません（/handover setup）。"
+                return False, "保存先フォルダが設定されていません（/handover setup）。"
             parent = (await settings.get(guild_id, KEY_DRIVE_PARENT) or "").strip() or None
             try:
                 uploaded = await self.drive.upload(

@@ -1,6 +1,6 @@
 """handover のホスト側の設定（環境変数）。
 
-ギルドごとに変わる設定（共有ドライブの ID など）は ``settings`` テーブルに置き、
+ギルドごとに変わる設定（保存先フォルダの ID など）は ``settings`` テーブルに置き、
 ここにはホスト全体で 1 つの値だけを置く。秘密情報の値はこのモジュールでは持たない
 （``ANTHROPIC_API_KEY`` は SDK が環境変数から直接読む）。
 
@@ -87,6 +87,7 @@ class HandoverSettings:
     price_output_per_mtok: float = 10.0
     monthly_budget_usd: float = 50.0
     google_service_account_file: Path | None = None
+    google_oauth_token_file: Path | None = None
     template_path: Path | None = None  # None なら同梱のテンプレート
     max_asset_bytes: int = 104_857_600
 
@@ -114,6 +115,7 @@ class HandoverSettings:
                 env, "HANDOVER_MONTHLY_BUDGET_USD", d.monthly_budget_usd
             ),
             google_service_account_file=_path(env, "HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE"),
+            google_oauth_token_file=_path(env, "HANDOVER_GOOGLE_OAUTH_TOKEN_FILE"),
             template_path=_path(env, "HANDOVER_TEMPLATE_PATH"),
             max_asset_bytes=_int(env, "HANDOVER_MAX_ASSET_BYTES", d.max_asset_bytes),
         )

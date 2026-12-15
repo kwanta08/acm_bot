@@ -19,6 +19,7 @@ def test_defaults_without_environment():
     assert s.llm_model == "claude-sonnet-5-5"
     assert s.monthly_budget_usd == 50.0
     assert s.google_service_account_file is None
+    assert s.google_oauth_token_file is None
     assert s.template_path is None
     assert s.max_asset_bytes == 104_857_600
 
@@ -36,6 +37,7 @@ def test_values_are_read():
             "HANDOVER_PRICE_OUTPUT_PER_MTOK": "7",
             "HANDOVER_MONTHLY_BUDGET_USD": "20",
             "HANDOVER_GOOGLE_SERVICE_ACCOUNT_FILE": "/keys/sa.json",
+            "HANDOVER_GOOGLE_OAUTH_TOKEN_FILE": "/keys/token.json",
             "HANDOVER_TEMPLATE_PATH": "/t/base.docx",
             "HANDOVER_MAX_ASSET_BYTES": "1000",
         }
@@ -48,6 +50,7 @@ def test_values_are_read():
     assert (s.price_input_per_mtok, s.price_output_per_mtok) == (1.5, 7.0)
     assert s.monthly_budget_usd == 20.0
     assert s.google_service_account_file == Path("/keys/sa.json")
+    assert s.google_oauth_token_file == Path("/keys/token.json")
     assert s.template_path == Path("/t/base.docx")
     assert s.max_asset_bytes == 1000
 

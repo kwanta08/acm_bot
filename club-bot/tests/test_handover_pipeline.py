@@ -810,8 +810,8 @@ def test_commands_reapply_uses_the_same_rule(tmp_path):
     run(scenario())
 
 
-def test_missing_service_account_file_is_not_configured_before_the_llm(tmp_path, caplog):
-    """既定の GoogleDriveClient でサービスアカウントのファイルが無いなら、収集も LLM も始めない。"""
+def test_missing_credentials_file_is_not_configured_before_the_llm(tmp_path, caplog):
+    """既定の GoogleDriveClient で資格情報のファイルが無いなら、収集も LLM も始めない。"""
     import logging
 
     from cogs.handover.drive import GoogleDriveClient
@@ -824,12 +824,12 @@ def test_missing_service_account_file_is_not_configured_before_the_llm(tmp_path,
         env = await _open(tmp_path, fx)
         try:
             caplog.set_level(logging.INFO)
-            for client, needle in ((GoogleDriveClient(None), "設定されていません"),
-                                   (GoogleDriveClient(secret_path), "読めません")):
+            for client, needle in ((GoogleDriveClient(None), "資格情報が設定されていません"),
+                                   (GoogleDriveClient(secret_path), "サービスアカウントのファイルを読めません")):
                 llm = FakeLLM()
                 res = await _build(env, fx, llm, drive=client)
                 assert res.status == "not_configured", (res.status, res.message)
-                assert needle in res.message and "サービスアカウント" in res.message
+                assert needle in res.message
                 assert "sa-secret-location-xyz" not in res.message
                 assert llm.calls == [] and res.doc_id is None
             assert await env.repo(G).list_docs() == []
@@ -851,7 +851,7 @@ def test_drive_config_error_at_delivery_is_reported_as_a_setting_problem(tmp_pat
 
         async def upload(self, **kw):
             self.attempts += 1
-            raise DriveConfigError("共有ドライブへの権限か ID を確かめてください: HttpError (HTTP 404)")
+            raise DriveConfigError("保存先フォルダへの権限か ID を確かめてください: HttpError (HTTP 404)")
 
     fx = _forum()
     fx.post(0, ["配信の設定の確認の本文"])

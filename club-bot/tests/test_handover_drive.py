@@ -1,7 +1,7 @@
 """handover の Drive 保存（cogs/handover/drive.py）。
 
 実 API には出ない。Drive のサービスオブジェクトをフェイクに差し替える。
-サービスアカウントのファイルは、テストが一時フォルダに作り物の中身で置く。
+資格情報のファイルは、テストが一時フォルダに作り物の中身で置く。
 """
 
 from __future__ import annotations
@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-DRIVE_ID = "shared-drive-1"
+DRIVE_ID = "root-folder-1"  # 保存先ルートフォルダの ID（ADR 0041）
 
 
 class FakeHttpError(Exception):
@@ -134,7 +134,7 @@ def test_creates_the_team_folder_when_missing_and_uploads_into_it(tmp_path):
     assert kinds == ["list", "create", "create"]
     folder_body = svc.calls[1][1]["body"]
     assert folder_body["name"] == "第一班"
-    assert folder_body["parents"] == [DRIVE_ID]  # 親が無ければ共有ドライブの直下
+    assert folder_body["parents"] == [DRIVE_ID]  # 親が無ければ保存先ルートフォルダの直下
     file_body = svc.calls[2][1]["body"]
     assert file_body["name"] == "引き継ぎ.docx"
     assert file_body["parents"] == ["new-folder-id"]
@@ -174,26 +174,29 @@ def test_the_search_query_escapes_quotes_and_backslashes(tmp_path):
     assert svc.calls[1][1]["body"]["name"] == "A班' or name contains '\\"
 
 
-def test_the_search_is_limited_to_live_folders_in_the_shared_drive(tmp_path):
+def test_the_search_is_limited_to_live_folders_under_the_root_folder(tmp_path):
     svc = FakeService()
     _upload(_client(svc), tmp_path)
     kw = svc.calls[0][1]
     assert "mimeType = 'application/vnd.google-apps.folder'" in kw["q"]
     assert "trashed = false" in kw["q"]
-    assert kw["corpora"] == "drive"
-    assert kw["driveId"] == DRIVE_ID
+    assert f"'{DRIVE_ID}' in parents" in kw["q"]  # 保存先フォルダの配下だけを探す
+    assert "corpora" not in kw and "driveId" not in kw  # 共有ドライブ前提の指定はしない
 
 
-# --- 共有ドライブのフラグ ------------------------------------------------------
+# --- マイドライブ前提のリクエスト ------------------------------------------------
 
 
-def test_every_call_sets_supports_all_drives(tmp_path):
+def test_no_call_uses_shared_drive_parameters(tmp_path):
     svc = FakeService()
+    svc.lost_responses = 1  # 再試行前の確認の一覧も含めて確かめる
     _upload(_client(svc), tmp_path)
     assert svc.calls
     for kind, kwargs in svc.calls:
-        assert kwargs["supportsAllDrives"] is True, kind
-    assert svc.calls[0][1]["includeItemsFromAllDrives"] is True
+        assert "supportsAllDrives" not in kwargs, kind
+        assert "includeItemsFromAllDrives" not in kwargs, kind
+        assert "driveId" not in kwargs, kind
+        assert kwargs.get("corpora") != "drive", kind
 
 
 def test_the_kwargs_are_accepted_by_the_real_drive_client_library(tmp_path):
@@ -460,6 +463,108 @@ def test_a_failing_service_factory_is_a_drive_error_without_retry(tmp_path):
         _upload(client, tmp_path)
     assert "/secret/location" not in str(ei.value)
     assert len(calls) == 1
+
+
+# --- OAuth ユーザー認証（ADR 0041） ----------------------------------------------
+
+
+def _token_file(tmp_path: Path) -> Path:
+    import json as _json
+
+    p = tmp_path / "oauth-token.json"
+    p.write_text(
+        _json.dumps(
+            {
+                "token": "access-token-1",
+                "refresh_token": "refresh-token-1",
+                "token_uri": "https://oauth2.googleapis.com/token",
+                "client_id": "client-1",
+                "client_secret": "secret-1",
+                "scopes": ["https://www.googleapis.com/auth/drive"],
+                "expiry": "2999-01-01T00:00:00Z",
+            }
+        ),
+        encoding="utf-8",
+    )
+    return p
+
+
+def test_oauth_credentials_are_built_from_the_token_file(tmp_path, monkeypatch):
+    """トークンファイルから authorized user の資格情報が作られ、サービス構築に渡る。"""
+    import googleapiclient.discovery
+    from google.oauth2.credentials import Credentials
+
+    from cogs.handover.drive import GoogleDriveClient
+
+    captured: dict = {}
+    svc = FakeService()
+
+    def fake_build(api, version, credentials=None, cache_discovery=True):
+        captured.update(api=api, version=version, credentials=credentials)
+        return svc
+
+    monkeypatch.setattr(googleapiclient.discovery, "build", fake_build)
+    client = GoogleDriveClient(oauth_token_file=_token_file(tmp_path), sleep=_no_sleep)
+    result = _upload(client, tmp_path)
+    assert result.file_id == "file-id-1"
+    assert captured["api"] == "drive" and captured["version"] == "v3"
+    creds = captured["credentials"]
+    assert isinstance(creds, Credentials)
+    assert creds.refresh_token == "refresh-token-1"
+
+
+def test_oauth_is_preferred_when_both_credentials_are_configured(tmp_path, monkeypatch):
+    from cogs.handover import drive
+
+    oauth_svc, sa_svc = FakeService(), FakeService()
+    monkeypatch.setattr(drive, "_build_service_from_oauth_file", lambda path: oauth_svc)
+    monkeypatch.setattr(drive, "_build_service_from_file", lambda path: sa_svc)
+    client = drive.GoogleDriveClient(
+        tmp_path / "sa.json", oauth_token_file=tmp_path / "token.json", sleep=_no_sleep
+    )
+    _upload(client, tmp_path)
+    assert oauth_svc.calls and sa_svc.calls == []
+
+
+def test_the_service_account_is_the_fallback_without_oauth(tmp_path, monkeypatch):
+    from cogs.handover import drive
+
+    sa_svc = FakeService()
+    monkeypatch.setattr(drive, "_build_service_from_file", lambda path: sa_svc)
+    client = drive.GoogleDriveClient(tmp_path / "sa.json", sleep=_no_sleep)
+    _upload(client, tmp_path)
+    assert sa_svc.calls
+
+
+def test_check_config_covers_the_oauth_token_file(tmp_path):
+    from cogs.handover.drive import GoogleDriveClient, drive_config_problem
+
+    async def checks():
+        return (
+            await drive_config_problem(
+                GoogleDriveClient(oauth_token_file=tmp_path / "absent-token-xyz.json")
+            ),
+            await drive_config_problem(GoogleDriveClient(oauth_token_file=_token_file(tmp_path))),
+            await drive_config_problem(GoogleDriveClient()),
+        )
+
+    unreadable, ok, unset = asyncio.run(checks())
+    assert unreadable and "読めません" in unreadable and "absent-token-xyz" not in unreadable
+    assert ok is None
+    assert unset and "HANDOVER_GOOGLE_OAUTH_TOKEN_FILE" in unset
+
+
+def test_a_broken_oauth_token_file_is_a_config_error_without_leaking(tmp_path, caplog):
+    from cogs.handover.drive import DriveConfigError, GoogleDriveClient
+
+    bad = tmp_path / "broken-token-abc.json"
+    bad.write_text('{"refresh_token": "CONTENT-SENTINEL"', encoding="utf-8")
+    caplog.set_level(logging.DEBUG)
+    with pytest.raises(DriveConfigError) as ei:
+        _upload(GoogleDriveClient(oauth_token_file=bad, sleep=_no_sleep), tmp_path)
+    assert "broken-token-abc" not in str(ei.value)
+    assert "CONTENT-SENTINEL" not in str(ei.value)
+    assert "CONTENT-SENTINEL" not in caplog.text
 
 
 # --- スレッド -------------------------------------------------------------------
