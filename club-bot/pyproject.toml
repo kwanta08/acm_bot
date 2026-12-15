@@ -4,6 +4,12 @@ line-length = 100
 # select は指定せず ruff 既定のルールセットを使う
 # （プロジェクト固有の緩和は下の ignore / per-file-ignores で行う）
 
+[tool.ruff.lint]
+# タイムゾーンの無い datetime を作らない（DTZ）。ruff 0.17 で既定から外れたので明示する。
+# 外したままだと、既存の `# noqa: DTZ007` が 0.17 では「使われていない noqa」（RUF100）になり、
+# 0.16 では逆に noqa が無いと DTZ007 で落ちる
+extend-select = ["DTZ001", "DTZ005", "DTZ006", "DTZ007", "DTZ011", "DTZ012", "DTZ901"]
+
 [tool.ruff.lint.per-file-ignores]
 # tests は import より前に sys.path / sys.modules（dotenv のモック等）の
 # 細工が必要で、E402（import が先頭にない）はここでは意図的
